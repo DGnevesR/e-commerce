@@ -1,0 +1,44 @@
+import type { Metadata, Viewport } from "next";
+import { Archivo, JetBrains_Mono } from "next/font/google";
+import { CartDrawer } from "@/components/cart/CartDrawer";
+import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
+import { Footer } from "@/components/layout/Footer";
+import { Header } from "@/components/layout/Header";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import { StoreHydrator } from "@/components/layout/StoreHydrator";
+import { Toaster } from "@/components/ui/Toaster";
+import { site } from "@/data/site";
+import "./globals.css";
+
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
+
+export const metadata: Metadata = {
+  title: { default: `${site.name} — ${site.tagline}`, template: `%s · ${site.name}` },
+  description: site.description,
+  openGraph: { siteName: site.name, locale: "pt_BR", type: "website" },
+};
+
+export const viewport: Viewport = { themeColor: "#f3f3f1" };
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="pt-BR" className={`${archivo.variable} ${mono.variable}`}>
+      <body className="flex min-h-dvh flex-col">
+        <a href="#conteudo" className="skip-link">
+          Pular para o conteúdo
+        </a>
+        <StoreHydrator />
+        <AnnouncementBar />
+        <Header />
+        <main id="conteudo" className="flex-1 pb-16 lg:pb-0">
+          {children}
+        </main>
+        <Footer />
+        <CartDrawer />
+        <MobileBottomNav />
+        <Toaster />
+      </body>
+    </html>
+  );
+}

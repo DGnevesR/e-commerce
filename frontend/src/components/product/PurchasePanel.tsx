@@ -1,0 +1,205 @@
+"use client";
+
+import { Check, CreditCard, RefreshCcw, Ruler } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { QtyStepper } from "@/components/cart/CartLines";
+import { Modal } from "@/components/ui/Modal";
+import { btn, SizeTable, Stars } from "@/components/ui/bits";
+import { collections } from "@/data/categories";
+import type { SizeGuideKind } from "@/data/size-guide";
+import { useShop, useUi } from "@/lib/store";
+import type { Product } from "@/lib/types";
+import { FavoriteButton } from "./FavoriteButton";
+import { Price } from "./Price";
+import { ShippingCalculator } from "./ShippingCalculator";
+
+function guideKind(p: Product): SizeGuideKind | null {
+  if (p.sizes[0]?.label === "U") return null;
+  if (p.category === "infantil") return "infantil";
+  if (p.layer === "shoes") return "calcado";
+  return "roupa";
+}
+
+export function PurchasePanel({ p }: { p: Product }) {
+  const router = useRouter();
+  const add = useShop((s) => s.addToCart);
+  const openCart = useUi((s) => s.openCart);
+  const toast = useUi((s) => s.toast);
+  const single = p.sizes.length === 1 && p.sizes[0].stock > 0;
+  const [color, setColor] = useState(p.colors[0].name);
+  const [size, setSize] = useState<string | null>(single ? p.sizes[0].label : null);
+  const [qty, setQty] = useState(1);
+  const [error, setError] = useState("");
+  const [guideOpen, setGuideOpen] = useState(false);
+  const kind = guideKind(p);
+  const cat = collections.find((c) => c.slug === p.category);
+  const chosen = p.sizes.find((s) => s.label === size);
+
+  const commit = () => {
+    if (!size) {
+      setError("Escolha um tamanho para continuar.");
+      return false;
+    }
+    add(p.id, color, size, qty);
+    return true;
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
+          {cat ? (
+            <Link href={`/categoria/${cat.slug}`} className="hover:text-ink hover:underline">
+              {cat.name}
+            </Link>
+          ) : null}
+          <span className="font-mono text-xs">{p.sku}</span>
+        </p>
+        <h1 className="display mt-2 text-3xl sm:text-4xl xl:text-5xl">{p.name}</h1>
+        <a href="#avaliacoes" className="mt-3 inline-flex items-center gap-2 text-sm">
+          <Stars rating={p.rating} />
+          <span className="font-mono">{p.rating.toFixed(1)}</span>
+          <span className="text-ink-soft underline underline-offset-2">({p.reviewCount} avaliações)</span>
+        </a>
+      </div>
+
+      <Price price={p.price} compareAt={p.compareAt} size="lg" />
+
+      <fieldset>
+        <legend className="mb-3 text-sm">
+          Cor: <strong>{color}</strong>
+        </legend>
+        <div className="flex flex-wrap gap-2">
+          {p.colors.map((c) => (
+            <label key={c.name} className="cursor-pointer">
+              <input type="radio" name="cor" value={c.name} checked={color === c.name} onChange={() => setColor(c.name)} className="peer sr-only" />
+              <span
+                title={c.name}
+                className="block size-10 rounded-full border border-ink/15 ring-offset-2 transition-shadow peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline-2 peer-focus-visible:outline-ink"
+                style={{ background: c.hex }}
+              />
+              <span className="sr-only">{c.name}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <div className="mb-3 flex items-center justify-between">
+          <legend className="text-sm">
+            Tamanho{size ? <>: <strong className="font-mono">{size}</strong></> : null}
+          </legend>
+          {kind ? (
+            <button type="button" onClick={() => setGuideOpen(true)} className="inline-flex items-center gap-1.5 text-sm underline underline-offset-4">
+              <Ruler aria-hidden className="size-4" /> Guia de medidas
+            </button>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {p.sizes.map((s) => (
+            <label key={s.label} className={s.stock ? "cursor-pointer" : "cursor-not-allowed"}>
+              <input
+                type="radio"
+                name="tamanho"
+                value={s.label}
+                disabled={!s.stock}
+                checked={size === s.label}
+                onChange={() => {
+                  setSize(s.label);
+                  setError("");
+                }}
+                className="peer sr-only"
+              />
+              <span className="grid h-12 min-w-12 place-items-center rounded-full border border-line bg-white px-3 font-mono text-sm transition-colors hover:border-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-disabled:bg-transparent peer-disabled:text-ink-soft/60 peer-disabled:line-through peer-disabled:hover:border-line peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
+                {s.label}
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-2 min-h-5 text-sm" aria-live="polite">
+          {error ? <span className="text-sale">{error}</span> : chosen && chosen.stock <= 2 ? <span className="text-sale">Restam só {chosen.stock} unidades neste tamanho</span> : null}
+        </p>
+      </fieldset>
+
+      <div className="flex items-center gap-3">
+        <QtyStepper value={qty} onChange={(v) => setQty(Math.max(1, Math.min(10, v)))} label={p.name} />
+        <button
+          type="button"
+          onClick={() => {
+            if (!commit()) return;
+            toast({ title: "Adicionado à sacola", description: `${p.name} · ${color} · ${size}` });
+            openCart();
+          }}
+          className={`${btn.primary} flex-1`}
+        >
+          Adicionar à sacola
+        </button>
+        <FavoriteButton productId={p.id} name={p.name} variant="outline" />
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          if (commit()) router.push("/checkout");
+        }}
+        className={`${btn.secondary} -mt-3 w-full`}
+      >
+        Comprar agora
+      </button>
+
+      <ShippingCalculator subtotal={p.price * qty} />
+
+      <ul className="space-y-2 text-sm">
+        <li className="flex items-center gap-2">
+          <RefreshCcw aria-hidden className="size-4" /> Primeira troca grátis em até 30 dias
+        </li>
+        <li className="flex items-center gap-2">
+          <CreditCard aria-hidden className="size-4" /> Até 10x sem juros no cartão
+        </li>
+        <li className="flex items-center gap-2">
+          <Check aria-hidden className="size-4" /> 5% OFF pagando no PIX
+        </li>
+      </ul>
+
+      <div className="divide-y divide-line border-y border-line">
+        <Accordion title="Descrição" open>
+          <p>{p.description}</p>
+        </Accordion>
+        <Accordion title="Composição e cuidados">
+          <p>{p.composition}</p>
+          <p className="mt-2">{p.care}</p>
+        </Accordion>
+        <Accordion title="Trocas e devoluções">
+          <p>
+            A primeira troca é grátis em até 30 dias após o recebimento. Você também pode devolver em até 7 dias (direito de arrependimento). A peça precisa estar sem uso e com etiqueta.{" "}
+            <Link href="/ajuda#trocas" className="underline">
+              Saiba mais
+            </Link>
+          </p>
+        </Accordion>
+      </div>
+
+      {kind ? (
+        <Modal open={guideOpen} onClose={() => setGuideOpen(false)} title="Guia de medidas">
+          <SizeTable kind={kind} />
+          <p className="mt-4 text-sm text-ink-soft">Meça sobre o corpo, com a fita justa mas sem apertar. Entre dois tamanhos, prefira o maior para um caimento mais solto.</p>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}
+
+function Accordion({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) {
+  return (
+    <details open={open} className="group py-4 [&_summary::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">
+        {title}
+        <span aria-hidden className="font-mono text-lg text-ink-soft transition-transform group-open:rotate-45">
+          +
+        </span>
+      </summary>
+      <div className="pt-3 text-[15px] leading-relaxed text-ink-soft">{children}</div>
+    </details>
+  );
+}

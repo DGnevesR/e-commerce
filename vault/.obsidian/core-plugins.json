@@ -1,0 +1,19 @@
+{
+  "file-explorer": true,
+  "global-search": true,
+  "switcher": true,
+  "graph": true,
+  "backlink": true,
+  "outgoing-link": true,
+  "tag-pane": true,
+  "page-preview": true,
+  "daily-notes": true,
+  "templates": true,
+  "command-palette": true,
+  "bookmarks": true,
+  "outline": true,
+  "canvas": true,
+  "bases": true,
+  "properties": true,
+  "file-recovery": true
+}

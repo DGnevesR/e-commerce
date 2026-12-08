@@ -1,6 +1,8 @@
 "use client";
 
 import { Heart } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { spring } from "@/lib/motion";
 import { useShop, useShopHydrated, useUi } from "@/lib/store";
 
 export function FavoriteButton({ productId, name, className = "", variant = "float" }: { productId: string; name: string; className?: string; variant?: "float" | "outline" }) {
@@ -19,11 +21,23 @@ export function FavoriteButton({ productId, name, className = "", variant = "flo
         const added = toggle(productId);
         toast(added ? { title: "Salvo nos favoritos", href: "/favoritos", hrefLabel: "Ver favoritos" } : { title: "Removido dos favoritos" });
       }}
-      className={`grid place-items-center rounded-full transition-[background-color,transform] duration-200 active:scale-90 ${
+      className={`press grid place-items-center rounded-full ${
         variant === "float" ? "size-9 bg-white/85 backdrop-blur hover:bg-white" : "size-12 border border-ink hover:bg-studio"
       } ${className}`}
     >
-      <Heart aria-hidden className={`size-[18px] transition-transform duration-200 ${on ? "scale-110 fill-sale text-sale" : ""}`} />
+      {/* O coração "salta" com mola ao favoritar; ao desfavoritar, só assenta. */}
+      <AnimatePresence initial={false} mode="popLayout">
+        <motion.span
+          key={on ? "on" : "off"}
+          initial={{ scale: on ? 0.3 : 0.8 }}
+          animate={{ scale: 1 }}
+          exit={{ scale: 0.6, opacity: 0 }}
+          transition={on ? spring.pop : spring.snappy}
+          className="grid place-items-center"
+        >
+          <Heart aria-hidden className={`size-[18px] ${on ? "fill-sale text-sale" : ""}`} />
+        </motion.span>
+      </AnimatePresence>
     </button>
   );
 }

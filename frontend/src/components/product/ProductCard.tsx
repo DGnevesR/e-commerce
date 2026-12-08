@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { discountPct, imagesFor } from "@/lib/catalog";
+import { spring } from "@/lib/motion";
 import { useShop, useUi } from "@/lib/store";
 import type { Product } from "@/lib/types";
 import { FavoriteButton } from "./FavoriteButton";
@@ -53,7 +54,7 @@ function QuickAdd({ p, color }: { p: Product; color: string }) {
               fly(imagesFor(p, color)[0], e.currentTarget.getBoundingClientRect());
               toast({ title: "Adicionado à sacola", description: `${p.name} · ${color} · ${s.label}`, href: "/carrinho", hrefLabel: "Ver sacola" });
             }}
-            className="h-8 min-w-8 rounded-full border border-line px-2 font-mono text-xs transition-colors hover:border-ink hover:bg-ink hover:text-white disabled:line-through disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink"
+            className="press h-8 min-w-8 rounded-full border border-line px-2 font-mono text-xs hover:border-ink hover:bg-ink hover:text-white disabled:line-through disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink"
             aria-label={`Adicionar ${p.name} tamanho ${s.label}`}
           >
             {s.label}
@@ -89,7 +90,7 @@ export function ProductCard({ p, sizes = "(min-width:1280px) 22vw, (min-width:76
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px 0px -40px 0px" }}
-      transition={{ duration: 0.55, ease: [0.2, 0.7, 0.2, 1], delay: Math.min(index, 8) * 0.05 }}
+      transition={{ ...spring.ui, delay: Math.min(index, 8) * 0.04 }}
       className="group relative"
     >
       <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-gradient-to-b from-studio to-studio-deep">

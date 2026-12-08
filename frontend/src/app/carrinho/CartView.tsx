@@ -41,7 +41,7 @@ export function CartView() {
             }
           />
         ) : (
-          <div className="grid gap-10 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
             <div className="lg:col-span-7 xl:col-span-8">
               <div className="mb-2 rounded-2xl bg-white p-4">
                 <FreeShippingBar missing={t.missingForFreeShipping} />

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  devIndicators: false, // esconde o botão "N" do Next no modo dev
   cacheComponents: true,
   partialPrefetching: true,
   images: {

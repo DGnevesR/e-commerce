@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, CreditCard, RefreshCcw, Ruler } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -10,6 +11,7 @@ import { btn, SizeTable, Stars } from "@/components/ui/bits";
 import type { SizeGuideKind } from "@/data/size-guide";
 import { recommendedSize } from "@/lib/body";
 import { imagesFor, primaryCollection } from "@/lib/catalog";
+import { spring } from "@/lib/motion";
 import { useShop, useShopHydrated, useUi } from "@/lib/store";
 import type { Product } from "@/lib/types";
 import { FavoriteButton } from "./FavoriteButton";
@@ -115,8 +117,10 @@ export function PurchasePanel({ p, color, onColor }: { p: Product; color: string
                 }}
                 className="peer sr-only"
               />
-              <span className="relative grid h-12 min-w-12 place-items-center rounded-full border border-line bg-white px-3 font-mono text-sm transition-colors hover:border-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-disabled:bg-transparent peer-disabled:text-ink-soft/60 peer-disabled:line-through peer-disabled:hover:border-line peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
-                {s.label}
+              <span className="press relative grid h-12 min-w-12 place-items-center rounded-full border border-line bg-white px-3 font-mono text-sm hover:border-ink peer-checked:border-ink peer-checked:text-white peer-disabled:bg-transparent peer-disabled:text-ink-soft/60 peer-disabled:line-through peer-disabled:hover:border-line peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
+                {/* A seleção desliza de um tamanho para o outro (como um segmented control). */}
+                {size === s.label ? <motion.span layoutId={`size-${p.id}`} transition={spring.snappy} className="absolute -inset-px rounded-full bg-ink" /> : null}
+                <span className="relative">{s.label}</span>
                 {suggestion === s.label ? <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-white bg-ok" aria-label="sugerido para você" /> : null}
               </span>
             </label>

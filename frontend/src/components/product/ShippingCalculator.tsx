@@ -3,9 +3,10 @@
 import { Truck } from "lucide-react";
 import { useState } from "react";
 import { rules } from "@/data/site";
+import { ApiError, api } from "@/lib/api";
 import { maskCep } from "@/lib/masks";
 import { brl } from "@/lib/pricing";
-import { isValidCep, quoteShipping } from "@/lib/shipping";
+import { isValidCep, onlyDigits, quoteShipping } from "@/lib/shipping";
 import { useShop } from "@/lib/store";
 import type { ShippingOption } from "@/lib/types";
 
@@ -16,14 +17,30 @@ export function ShippingCalculator({ subtotal, selectable = false }: { subtotal:
   const [typed, setCep] = useState<string | null>(null);
   const [quoted, setOptions] = useState<ShippingOption[] | null>(null);
   const [error, setError] = useState("");
+  const [location, setLocation] = useState<{ street: string; district: string; city: string; uf: string } | null>(null);
   // Antes de digitar, mostra o CEP salvo (o store hidrata depois do 1º render).
   const cep = typed ?? saved?.cep ?? "";
   const options = quoted ?? (saved ? quoteShipping(saved.cep) : null);
 
-  const calc = () => {
+  const calc = async () => {
     if (!isValidCep(cep)) return setError("Digite um CEP com 8 números.");
     setError("");
-    const opts = quoteShipping(cep);
+    setLocation(null);
+    let opts = quoteShipping(cep);
+    try {
+      // O servidor confere o CEP no ViaCEP e devolve a cidade/UF de entrega.
+      const res = await api<{ location: { street: string; district: string; city: string; uf: string } | null; options: ShippingOption[] }>("/shipping/quote", {
+        body: { cep: onlyDigits(cep), subtotal },
+      });
+      opts = res.options;
+      setLocation(res.location);
+    } catch (e) {
+      // CEP inexistente: avisa. Servidor/rede fora do ar: segue com a cotação local.
+      if (e instanceof ApiError && e.status === 404) {
+        setOptions(null);
+        return setError(e.message);
+      }
+    }
     setOptions(opts);
     if (selectable) setShipping({ cep, option: opts[0] });
   };
@@ -35,7 +52,7 @@ export function ShippingCalculator({ subtotal, selectable = false }: { subtotal:
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          calc();
+          void calc();
         }}
         className="flex items-center gap-2"
       >
@@ -58,6 +75,13 @@ export function ShippingCalculator({ subtotal, selectable = false }: { subtotal:
       {error ? (
         <p className="mt-2 text-sm text-sale" role="alert">
           {error}
+        </p>
+      ) : null}
+      {location ? (
+        <p className="mt-2 text-sm text-ink-soft">
+          Entrega para {[location.street, location.district].filter(Boolean).join(", ")}
+          {location.street || location.district ? " — " : ""}
+          {location.city}/{location.uf}
         </p>
       ) : null}
       {options ? (

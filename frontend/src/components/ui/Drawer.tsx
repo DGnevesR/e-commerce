@@ -1,7 +1,11 @@
 "use client";
 
 import { X } from "lucide-react";
+import { AnimatePresence, motion, type PanInfo } from "motion/react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useHydrated } from "@/lib/hooks";
+import { project, spring } from "@/lib/motion";
 
 interface DrawerProps {
   open: boolean;
@@ -12,8 +16,13 @@ interface DrawerProps {
   footer?: ReactNode;
 }
 
-/** Gaveta lateral: fecha com Esc, clique fora ou botão; devolve o foco ao sair. */
+/**
+ * Gaveta lateral estilo iOS: entra e sai pelo mesmo lado, segue o dedo 1:1 e fecha
+ * se o arrasto (com o impulso projetado) passar da metade. Para o lado errado, resiste.
+ * Também fecha com Esc, clique fora ou botão; devolve o foco ao sair.
+ */
 export function Drawer({ open, onClose, title, side = "right", children, footer }: DrawerProps) {
+  const hydrated = useHydrated();
   const panel = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   useEffect(() => {
@@ -36,37 +45,62 @@ export function Drawer({ open, onClose, title, side = "right", children, footer 
     };
   }, [open]);
 
-  const closed = side === "right" ? "translate-x-full" : "-translate-x-full";
-  return (
-    <div className={`fixed inset-0 z-50 ${open ? "" : "pointer-events-none"}`} inert={!open}>
-      <div
-        className={`absolute inset-0 bg-ink/40 transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`}
-        onClick={onClose}
-      />
-      <div
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        tabIndex={-1}
-        className={`absolute top-0 flex h-full w-full flex-col bg-paper outline-none transition-transform duration-300 ease-soft ${
-          side === "right" ? "right-0 max-w-md" : "left-0 max-w-sm"
-        } ${open ? "translate-x-0" : closed}`}
-      >
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 className="display text-xl">{title}</h2>
-          <button
-            type="button"
+  const dir = side === "right" ? 1 : -1;
+  const offscreen = side === "right" ? "100%" : "-100%";
+
+  const onDragEnd = (_: unknown, info: PanInfo) => {
+    const width = panel.current?.offsetWidth ?? 400;
+    const landing = (info.offset.x + project(info.velocity.x)) * dir;
+    if (landing > width / 2) onClose();
+  };
+
+  // Portal no <body>: dentro do cabeçalho translúcido (backdrop-filter) um `fixed`
+  // ficaria preso à altura do cabeçalho em vez de cobrir a tela.
+  if (!hydrated) return null;
+  return createPortal(
+    <AnimatePresence>
+      {open ? (
+        <div key="drawer" className="fixed inset-0 z-50">
+          <motion.div
+            className="absolute inset-0 bg-ink/40"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={spring.ui}
             onClick={onClose}
-            aria-label="Fechar"
-            className="-mr-2 rounded-full p-2 transition-colors hover:bg-studio"
+          />
+          <motion.div
+            ref={panel}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            tabIndex={-1}
+            initial={{ x: offscreen }}
+            animate={{ x: 0 }}
+            exit={{ x: offscreen }}
+            transition={spring.sheet}
+            drag="x"
+            dragDirectionLock
+            dragConstraints={{ left: 0, right: 0 }}
+            // Para o lado de fechar segue o dedo; para o outro, elástico (rubber-band).
+            dragElastic={side === "right" ? { left: 0.08, right: 1 } : { left: 1, right: 0.08 }}
+            dragTransition={{ bounceStiffness: 500, bounceDamping: 40 }}
+            onDragEnd={onDragEnd}
+            style={{ touchAction: "pan-y" }}
+            className={`absolute top-0 flex h-full w-full flex-col bg-paper shadow-2xl outline-none ${side === "right" ? "right-0 max-w-md" : "left-0 max-w-sm"}`}
           >
-            <X className="size-5" />
-          </button>
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <h2 className="display text-xl">{title}</h2>
+              <button type="button" onClick={onClose} aria-label="Fechar" className="press -mr-2 rounded-full p-2 hover:bg-studio">
+                <X className="size-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
+            {footer ? <div className="border-t border-line bg-paper p-5">{footer}</div> : null}
+          </motion.div>
         </div>
-        <div className="flex-1 overflow-y-auto">{children}</div>
-        {footer ? <div className="border-t border-line bg-paper p-5">{footer}</div> : null}
-      </div>
-    </div>
+      ) : null}
+    </AnimatePresence>,
+    document.body,
   );
 }

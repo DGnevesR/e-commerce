@@ -38,3 +38,6 @@ backend/data/
 
 # recortes intermediários (gerados por tools/garments)
 tools/garments/out/
+
+# Blender: pacotes baixados (Human Base Meshes etc.)
+tools/blender/vendor/

@@ -7,6 +7,7 @@ import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import { MotionProvider } from "@/components/layout/MotionProvider";
 import { StoreHydrator } from "@/components/layout/StoreHydrator";
 import { Toaster } from "@/components/ui/Toaster";
 import { site } from "@/data/site";
@@ -28,21 +29,23 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className={`${archivo.variable} ${mono.variable}`}>
       <body className="flex min-h-dvh flex-col">
-        <a href="#conteudo" className="skip-link">
-          Pular para o conteúdo
-        </a>
-        <StoreHydrator />
-        <AccountSync />
-        <AnnouncementBar />
-        <Header />
-        <main id="conteudo" className="flex-1 pb-16 lg:pb-0">
-          {children}
-        </main>
-        <Footer />
-        <CartDrawer />
-        <FlyToCart />
-        <MobileBottomNav />
-        <Toaster />
+        <MotionProvider>
+          <a href="#conteudo" className="skip-link">
+            Pular para o conteúdo
+          </a>
+          <StoreHydrator />
+          <AccountSync />
+          <AnnouncementBar />
+          <Header />
+          <main id="conteudo" className="flex-1 pb-16 lg:pb-0">
+            {children}
+          </main>
+          <Footer />
+          <CartDrawer />
+          <FlyToCart />
+          <MobileBottomNav />
+          <Toaster />
+        </MotionProvider>
       </body>
     </html>
   );

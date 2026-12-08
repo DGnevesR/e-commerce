@@ -4,7 +4,7 @@ import { ContactShadows, OrbitControls, useGLTF, useTexture } from "@react-three
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { forwardRef, Suspense, useImperativeHandle, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { GARMENT_FIT, LAYER_ORDER } from "@/data/fit";
+import { LAYER_ORDER } from "@/data/fit";
 import { anchorsFor, baseHeight, morphWeights } from "@/lib/body";
 import type { BodyProfile, GarmentId, LookLayer } from "@/lib/types";
 
@@ -52,61 +52,71 @@ function Mannequin({ body, live }: { body: BodyProfile; live: React.RefObject<Li
   return <primitive ref={ref} object={mesh} />;
 }
 
+/** Malha 3D da peça (Blender) — mesmos morphs do corpo, então acompanha o IMC. */
+const garmentModel = (id: GarmentId, sex: BodyProfile["sex"]) => `/models/garments/${id}-${sex}.glb`;
+/** Textura da cor: /products/tee-off-white.webp → /models/garments/tex/tee-off-white.webp */
+const garmentTexture = (image: string) => image.replace(/^\/products\//, "/models/garments/tex/");
+
 function Garment({ item, sex, live, order }: { item: WornGarment; sex: BodyProfile["sex"]; live: React.RefObject<Live>; order: number }) {
-  const fit = GARMENT_FIT[item.garment];
-  const loaded = useTexture(item.image);
-  // Cópia própria: o recorte do topo (capuz) não pode vazar para outras instâncias.
+  const { scene } = useGLTF(garmentModel(item.garment, sex), false);
+  const loaded = useTexture(garmentTexture(item.image));
   const tex = useMemo(() => {
     const t = loaded.clone();
     t.colorSpace = THREE.SRGBColorSpace;
+    t.flipY = false; // UV do glTF
     t.anisotropy = 8;
-    const clip = fit.clipTop ?? 0;
-    t.repeat.set(1, 1 - clip);
-    t.offset.set(0, 0);
     t.needsUpdate = true;
     return t;
-  }, [loaded, fit.clipTop]);
-  const mesh = useRef<THREE.Mesh>(null);
-  const mat = useRef<THREE.MeshBasicMaterial>(null);
+  }, [loaded]);
+  const mesh = useMemo(() => {
+    let src: THREE.Mesh | undefined;
+    scene.traverse((o) => {
+      if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh;
+    });
+    const m = src!.clone();
+    m.material = new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.88,
+      metalness: 0,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0,
+      // Camadas de fora ganham prioridade de profundidade onde encostam na de dentro.
+      polygonOffset: true,
+      polygonOffsetFactor: -order,
+      polygonOffsetUnits: -order * 2,
+    });
+    m.castShadow = true;
+    return m;
+  }, [scene, tex, order]);
+  const iSlim = mesh.morphTargetDictionary?.slim ?? 0;
+  const iHeavy = mesh.morphTargetDictionary?.heavy ?? 1;
+  const ref = useRef<THREE.Mesh>(null);
   const appear = useRef(0);
 
   useFrame((_, dt) => {
-    const m = mesh.current;
-    if (!m || !mat.current) return;
-    const { slim, heavy, scale: s } = live.current;
-    const A = anchorsFor(sex, slim, heavy);
-    // Largura pelo corpo (ombros ou quadril) + folga + tamanho escolhido.
-    const half = (fit.bodyLine === "shoulder" ? A.shoulderHalf : A.hipHalf) * fit.ease * (1 + 0.05 * item.sizeDelta);
-    const w = half / fit.lineHalf;
-    // Gola no pescoço (ou cós na cintura) e barra no alvo do corpo.
-    const anchor = A[fit.topTo] + fit.topOffset;
-    let h = (anchor - (A[fit.hemTo] + fit.hemOffset)) / (fit.hemY - fit.topY);
-    // A foto é de cabide: permite achatar até 0,68 sem deformar demais a estampa.
-    const native = fit.height / fit.width;
-    const ratio = THREE.MathUtils.clamp(h / w / native, 0.68, 1.15);
-    h = w * native * ratio;
-    const clip = fit.clipTop ?? 0;
-    const top = anchor + fit.topY * h - clip * h; // topo visível
-    const visible = (1 - clip) * h;
-    const cy = top - visible / 2;
-    const cx = (0.5 - fit.axis / fit.width) * w;
-    // Plano fica na frente do corpo: corrige a perspectiva para casar com a silhueta.
-    const z = 0.26 + order * 0.004;
-    const k = (CAM.dist - z * s) / CAM.dist;
-    const camLocal = CAM.y / s;
-    appear.current = THREE.MathUtils.damp(appear.current, 1, 5, dt);
-    const drop = (1 - appear.current) * 0.08;
-    m.position.set(cx * k, camLocal + (cy + drop - camLocal) * k, z);
-    m.scale.set(w * k, visible * k, 1);
-    mat.current.opacity = appear.current;
+    const m = ref.current;
+    if (!m) return;
+    const inf = m.morphTargetInfluences;
+    if (inf) {
+      inf[iSlim] = live.current.slim;
+      inf[iHeavy] = live.current.heavy;
+    }
+    // Tamanho escolhido − sugerido: cada passo alarga/aperta ~4% (só na horizontal);
+    // a camada de fora fica um fio maior para não atravessar a de dentro.
+    const wide = 1 + 0.04 * item.sizeDelta + 0.008 * order;
+    m.scale.set(wide, 1, wide);
+    appear.current = THREE.MathUtils.damp(appear.current, 1, 6, dt);
+    m.position.y = (1 - appear.current) * 0.06;
+    const mat = m.material as THREE.MeshStandardMaterial;
+    mat.opacity = appear.current;
+    const opaque = appear.current > 0.995;
+    if (mat.transparent === opaque) {
+      mat.transparent = !opaque;
+      mat.needsUpdate = true;
+    }
   });
-
-  return (
-    <mesh ref={mesh} renderOrder={10 + order}>
-      <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial ref={mat} map={tex} transparent toneMapped={false} depthWrite={false} opacity={0} />
-    </mesh>
-  );
+  return <primitive ref={ref} object={mesh} />;
 }
 
 function Rig({ body, worn, showMeasures }: { body: BodyProfile; worn: WornGarment[]; showMeasures: boolean }) {
@@ -195,8 +205,6 @@ export const Stage3D = forwardRef<StageHandle, { body: BodyProfile; worn: WornGa
         enableZoom={false}
         minPolarAngle={Math.PI / 2 - 0.08}
         maxPolarAngle={Math.PI / 2 + 0.02}
-        minAzimuthAngle={-0.55}
-        maxAzimuthAngle={0.55}
         rotateSpeed={0.6}
         enableDamping
       />

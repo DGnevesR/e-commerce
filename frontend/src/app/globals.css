@@ -14,13 +14,26 @@
   --color-sale: #e10600;
   --color-ok: #1e7a3c;
 
-  --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Curva das sheets do iOS: arranque rápido, chegada longa e suave. */
+  --ease-soft: cubic-bezier(0.32, 0.72, 0, 1);
   --animate-fade-in: fade-in 0.3s var(--ease-soft) both;
+  --animate-pop-in: pop-in 0.32s var(--ease-soft) both;
   --animate-rise: rise 0.8s var(--ease-soft) both;
   --animate-float: float 6s ease-in-out infinite;
   --animate-sway: sway 5s ease-in-out infinite;
   --animate-shimmer: shimmer 1.4s linear infinite;
-  --animate-bump: bump 0.45s var(--ease-soft);
+
+  /* Popover "materializando" a partir de quem o abriu (transform-origin no gatilho). */
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 
   @keyframes fade-in {
     from {
@@ -71,16 +84,33 @@
       background-position: 200% 0;
     }
   }
-  @keyframes bump {
-    0% {
-      transform: scale(1);
-    }
-    40% {
-      transform: scale(1.35);
-    }
-    100% {
-      transform: scale(1);
-    }
+}
+
+/* Feedback de toque estilo iOS: afunda na hora em que o dedo encosta (não no clique)
+   e volta com a curva suave ao soltar. */
+@utility press {
+  transition-property: transform, background-color, color, border-color, opacity;
+  transition-duration: 260ms;
+  transition-timing-function: var(--ease-soft);
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+    transition-duration: 90ms;
+  }
+}
+
+/* Material translúcido (barras, menus flutuantes): o conteúdo passa por baixo. */
+@utility material {
+  background-color: color-mix(in srgb, var(--color-paper) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-paper);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (prefers-contrast: more) {
+    background-color: var(--color-paper);
+    border-color: var(--color-ink);
   }
 }
 
@@ -155,6 +185,14 @@
   }
   button {
     cursor: pointer;
+  }
+  /* Toque responde na hora: sem o atraso de ~300ms nem o flash cinza do celular. */
+  a,
+  button,
+  label,
+  summary {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
   button:disabled {
     cursor: not-allowed;

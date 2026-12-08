@@ -1,12 +1,14 @@
 "use client";
 
 import { ChevronRight, Heart, Menu, ShoppingBag, User } from "lucide-react";
+import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
 import { site } from "@/data/site";
 import { getCollectionProducts, getCollections, typesOf } from "@/lib/catalog";
+import { spring } from "@/lib/motion";
 import { useShop, useShopHydrated, useUi } from "@/lib/store";
 import { Drawer } from "@/components/ui/Drawer";
 import { SearchBox } from "./SearchBox";
@@ -24,18 +26,25 @@ export function Logo({ className = "" }: { className?: string }) {
   );
 }
 
-function Count({ n }: { n: number }) {
+/** Contador que "pula" com mola quando o número muda (causa e efeito no mesmo quadro). */
+export function Count({ n, className = "absolute -right-0.5 -top-0.5 min-w-[18px] text-[10px] leading-[18px]" }: { n: number; className?: string }) {
   if (!n) return null;
   return (
-    <span key={n} className="absolute -right-0.5 -top-0.5 grid min-w-[18px] animate-bump place-items-center rounded-full bg-ink px-1 font-mono text-[10px] leading-[18px] text-white">
+    <motion.span
+      key={n}
+      initial={{ scale: 0.4 }}
+      animate={{ scale: 1 }}
+      transition={spring.pop}
+      className={`grid place-items-center rounded-full bg-ink px-1 font-mono text-white ${className}`}
+    >
       {n > 99 ? "99+" : n}
-    </span>
+    </motion.span>
   );
 }
 
 function IconLink({ href, label, Icon, count = 0, className = "" }: { href: string; label: string; Icon: ComponentType<{ className?: string }>; count?: number; className?: string }) {
   return (
-    <Link href={href} aria-label={count ? `${label} (${count})` : label} className={`relative rounded-full p-2.5 transition-colors hover:bg-studio ${className}`}>
+    <Link href={href} aria-label={count ? `${label} (${count})` : label} className={`press relative rounded-full p-2.5 hover:bg-studio ${className}`}>
       <Icon aria-hidden className="size-[22px]" />
       <Count n={count} />
     </Link>
@@ -53,9 +62,9 @@ export function Header() {
   const bag = hydrated ? cartCount : 0;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper/95 backdrop-blur-md">
+    <header className="material sticky top-0 z-40 border-b border-line">
       <div className="container-site flex flex-wrap items-center gap-x-2 lg:flex-nowrap lg:gap-x-10">
-        <button type="button" onClick={() => setMenu(true)} aria-label="Abrir menu" className="-ml-2 rounded-full p-2.5 hover:bg-studio lg:hidden">
+        <button type="button" onClick={() => setMenu(true)} aria-label="Abrir menu" className="press -ml-2 rounded-full p-2.5 hover:bg-studio lg:hidden">
           <Menu aria-hidden className="size-[22px]" />
         </button>
         <div className="flex h-16 items-center lg:h-20">
@@ -67,7 +76,7 @@ export function Header() {
         <nav aria-label="Atalhos" className="ml-auto flex items-center">
           <IconLink href="/favoritos" label="Favoritos" Icon={Heart} count={hydrated ? favCount : 0} className="hidden sm:block" />
           <IconLink href="/conta" label="Minha conta" Icon={User} className="hidden sm:block" />
-          <button type="button" data-cart-target onClick={openCart} aria-label={`Abrir sacola${bag ? ` (${bag} itens)` : ""}`} className="relative rounded-full p-2.5 transition-colors hover:bg-studio">
+          <button type="button" data-cart-target onClick={openCart} aria-label={`Abrir sacola${bag ? ` (${bag} itens)` : ""}`} className="press relative rounded-full p-2.5 hover:bg-studio">
             <ShoppingBag aria-hidden className="size-[22px]" />
             <Count n={bag} />
           </button>
@@ -92,7 +101,7 @@ export function Header() {
                   {c.name}
                 </Link>
                 {c.types.length ? (
-                  <div className="invisible absolute inset-x-0 top-full z-40 hidden border-y border-line bg-paper opacity-0 shadow-xl transition-[opacity,visibility] duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 lg:block">
+                  <div className="invisible absolute inset-x-0 top-full z-40 hidden border-y border-line bg-paper -translate-y-2 opacity-0 shadow-xl transition-[opacity,visibility,translate] duration-300 ease-soft group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 lg:block">
                     <div className="container-site grid grid-cols-12 gap-8 py-8">
                       <div className="col-span-3">
                         <p className="display text-3xl">{c.name}</p>

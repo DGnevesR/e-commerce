@@ -5,7 +5,9 @@
   "description": "Scripts de apoio: recorte de roupas, variações de cor e geração dos corpos 3D.",
   "scripts": {
     "garments": "node garments/build.mjs",
-    "bodies": "blender -b --factory-startup -P blender/make_bodies.py -- --out ../frontend/public/models --data ../frontend/src/data/bodies.json"
+    "bodies": "blender -b --factory-startup -P blender/make_bodies.py -- --out ../frontend/public/models --data ../frontend/src/data/bodies.json",
+    "fitting": "blender -b --factory-startup -P blender/make_fitting.py -- --out ../frontend/public/models --data ../frontend/src/data/bodies.json",
+    "fitting:tex": "node garments/atlas.mjs"
   },
   "devDependencies": {
     "sharp": "^0.35.6"

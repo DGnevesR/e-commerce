@@ -6,7 +6,7 @@ import { sizeGuide, type SizeGuideKind } from "@/data/size-guide";
 /* Botões e pequenos elementos compartilhados (sem estado). */
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full px-6 font-semibold transition-[background-color,color,border-color,transform] duration-200 active:scale-[0.98] disabled:opacity-40";
+  "press inline-flex items-center justify-center gap-2 rounded-full px-6 font-semibold disabled:opacity-40";
 
 export const btn = {
   primary: `${base} h-12 bg-ink text-white hover:bg-ink/85`,

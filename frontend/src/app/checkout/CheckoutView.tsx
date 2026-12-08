@@ -23,7 +23,6 @@ type Key = "email" | "nome" | "cpf" | "tel" | "cep" | "rua" | "numero" | "compl"
 type Fields = Record<Key, string>;
 const EMPTY: Fields = { email: "", nome: "", cpf: "", tel: "", cep: "", rua: "", numero: "", compl: "", bairro: "", cidade: "", uf: "SP", cartao: "", titular: "", validade: "", cvv: "", parcelas: "1" };
 const MASKS: Partial<Record<Key, (v: string) => string>> = { cpf: maskCpf, tel: maskPhone, cep: maskCep, cartao: maskCard, validade: maskExpiry, cvv: (v) => onlyDigits(v).slice(0, 4) };
-const ease = [0.2, 0.7, 0.2, 1] as const;
 
 /** Bandeira pelo início do número (só para exibir; nada de cartão vai ao servidor). */
 function cardBrand(num: string) {
@@ -182,7 +181,7 @@ export function CheckoutView() {
     const pm = order.payment;
     return (
       <div className="container-site py-12">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }} className="mx-auto max-w-2xl text-center">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", bounce: 0, duration: 0.5 }} className="mx-auto max-w-2xl text-center">
           <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18, delay: 0.15 }} className="mx-auto mb-6 grid size-16 place-items-center rounded-full bg-ok text-white">
             <Check aria-hidden className="size-8" />
           </motion.div>
@@ -283,7 +282,7 @@ export function CheckoutView() {
   );
 
   const step = (n: number, title: string, children: ReactNode) => (
-    <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease, delay: n * 0.06 }} className="rounded-3xl bg-white p-6 sm:p-8" aria-labelledby={`step-${n}`}>
+    <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", bounce: 0, duration: 0.45, delay: n * 0.05 }} className="rounded-3xl bg-white p-6 sm:p-8" aria-labelledby={`step-${n}`}>
       <h2 id={`step-${n}`} className="mb-6 flex items-center gap-3">
         <span className="grid size-8 place-items-center rounded-full bg-ink font-mono text-sm text-white">{n}</span>
         <span className="display text-xl">{title}</span>

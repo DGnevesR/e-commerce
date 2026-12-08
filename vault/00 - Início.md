@@ -31,7 +31,7 @@ Mapa do projeto. Abra esta pasta (`vault/`) no Obsidian: **Abrir pasta como cofr
 - [[Como pedir tarefas]] — modelos de prompt que funcionam
 
 ## Decisões e rotina
-- [[ADR-001 Stack do frontend]] · [[ADR-002 Dados mockados]] · [[ADR-003 Backend]] · [[ADR-004 Provador virtual]]
+- [[ADR-001 Stack do frontend]] · [[ADR-002 Dados mockados]] · [[ADR-003 Backend]] · [[ADR-004 Provador virtual]] · [[ADR-005 Movimento estilo iOS]]
 - Diário: `07 - Diário/` (atalho: *Abrir nota diária*) · Modelos: `Templates/`
 
 > [!tip] Rotina que melhora o desempenho

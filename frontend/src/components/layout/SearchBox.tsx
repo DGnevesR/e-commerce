@@ -116,7 +116,7 @@ export function SearchBox({ autoFocus = false }: { autoFocus?: boolean }) {
 
       {open && options.length > 0 ? (
         <div
-          className="absolute inset-x-0 top-full z-50 mt-2 animate-fade-in overflow-hidden rounded-2xl border border-line bg-white shadow-xl"
+          className="absolute inset-x-0 top-full z-50 mt-2 origin-top animate-pop-in overflow-hidden rounded-2xl border border-line bg-white shadow-xl"
           onMouseDown={() => blurTimer.current && clearTimeout(blurTimer.current)}
         >
           {showRecentHeader ? (

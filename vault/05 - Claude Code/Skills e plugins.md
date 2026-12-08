@@ -20,6 +20,7 @@ Ao abrir o projeto no Claude Code e confiar na pasta, ele pergunta se pode insta
 | --- | --- | --- |
 | **Elephant/Goldfish** (vshvedov/elephant-goldfish) | `.claude/commands/eg-*.md` | `/eg-new-feature`, `/eg-fix-bug`, `/eg-precommit-review`, `/eg-prd`, `/eg-brainstorm`, `/eg-question` |
 | **Hairline** (lucasmarkes/hairline) | `.claude/skills/hairline-*` | `/hairline-create <ideia>` — ilustrações isométricas em linha (ex.: estados vazios, páginas institucionais) |
+| **apple-design** (emilkowalski/skills) | `.claude/skills/apple-design` | Movimento e gestos estilo iOS na web — base do [[ADR-005 Movimento estilo iOS]] |
 
 ## Do catálogo do claude.ai (instale pelo cartão no app)
 | Plugin | Para que serve |

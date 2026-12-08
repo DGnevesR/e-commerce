@@ -20,15 +20,16 @@ Legenda: ✅ pronto · 🟡 funciona, mas com parte simulada · ⬜ falta
 ## Catálogo e produto
 - ✅ Filtros/ordenação na URL · ✅ Carregar mais · ✅ Animação de entrada dos cards
 - ✅ Troca de cor muda as fotos · ✅ Lupa na galeria · ✅ Tamanho sugerido pelo corpo
+- ✅ Galeria com altura limitada à tela no desktop + vistas de detalhe · ✅ 2–4 fotos da mesma sessão (Unsplash, licença gratuita) em 17 produtos · ⬜ Fotos oficiais dos produtos (substituir as do Unsplash)
 - ✅ Guia de medidas · 🟡 Frete por CEP (preços fixos) · ✅ SEO + JSON-LD
 - ⬜ Avise-me de tamanho esgotado · ⬜ Avaliações escritas pelo cliente no site (API pronta)
 
 ## Provador virtual (Monte seu Look)
-- ✅ Manequins 3D do Blender (feminino/masculino) · ✅ Altura e peso adaptam o corpo
+- ✅ Manequins 3D realistas (Human Base Meshes CC0, acabamento de manequim) · ✅ Altura e peso adaptam o corpo
 - ✅ IMC, silhueta e medidas estimadas · ✅ Tamanho sugerido e caimento por tamanho
 - ✅ 4 peças × 3–5 cores · ✅ Camadas (calça, camiseta/camisa, moletom)
 - ✅ Medidas no manequim · ✅ Baixar imagem do look · ✅ Salvar look · ✅ Levar o look
-- ⬜ Mais peças no provador (calçados/acessórios) · ⬜ Roupas modeladas em 3D
+- ⬜ Mais peças no provador (calçados/acessórios) · ✅ Roupas modeladas em 3D (camiseta, camisa, moletom, calça) com simulação de tecido e estampa da foto
 
 ## Compra
 - ✅ Sacola (gaveta + página) · ✅ Miniatura voando até a sacola · ✅ Cupons
@@ -43,6 +44,7 @@ Legenda: ✅ pronto · 🟡 funciona, mas com parte simulada · ⬜ falta
 
 ## Qualidade
 - ✅ Lint + build · ✅ 5 testes da API · ✅ Responsivo (375px testado) · ✅ Reduced motion
+- ✅ Movimento estilo iOS (molas, toque, gaveta arrastável, deslizar para remover da sacola, avisos dispensáveis)
 - ⬜ Testes E2E (Playwright) · ⬜ Painel administrativo
 
 Relacionados: [[ADR-003 Backend]] · [[ADR-004 Provador virtual]] · [[Roadmap]]

@@ -13,7 +13,7 @@ import { brl } from "@/lib/pricing";
 const DROP = getDrop();
 /** Todas as peças vêm da mesma foto: a proporção entre elas é real. */
 const W = (id: keyof typeof garments) => garments[id].width;
-const ease = [0.2, 0.7, 0.2, 1] as const;
+const ease = [0.32, 0.72, 0, 1] as const; // curva das sheets do iOS
 
 function Hanger() {
   return (

@@ -11,7 +11,7 @@ export function Reveal({ children, delay = 0, className, as = "div" }: { childre
       initial={{ opacity: 0, y: 28 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px 0px -60px 0px" }}
-      transition={{ duration: 0.7, ease: [0.2, 0.7, 0.2, 1], delay }}
+      transition={{ type: "spring", bounce: 0, duration: 0.6, delay }}
       className={className}
     >
       {children}

@@ -29,11 +29,11 @@ Regra: um único acento (vermelho). Fotos editoriais em P&B, fotos de produto em
 ## Componentes base
 - Botão primário: pílula preta, texto branco. Secundário: pílula com borda.
 - Cartão de produto: fundo `studio`, foto com `mix-blend-multiply` (fundo branco some), selo no canto, coração no canto oposto, cores em bolinhas, preço + "10x" + PIX.
-- Gavetas (sacola, filtros, menu) entram pela lateral; fecham com Esc e clique fora.
+- Gavetas (sacola, filtros, menu) entram pela lateral com mola; fecham com Esc, clique fora ou arrastando de volta.
 - Foco visível em tudo (`outline` 2px `ink`).
 
 ## Movimento
-Só `transform` e `opacity`. Duração 150–300ms. Sem animação com `prefers-reduced-motion`.
+Estilo iOS (ver [[ADR-005 Movimento estilo iOS]]): molas de `src/lib/motion.ts` em vez de duração fixa, `press` em tudo que se toca, gestos com impulso. Só `transform` e `opacity`. Com `prefers-reduced-motion`, só fade.
 
 ## Evitar
 Gradiente roxo-azul, emoji como ícone, cartão dentro de cartão, números de marketing inventados, `transition: all`.

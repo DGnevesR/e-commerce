@@ -36,7 +36,7 @@ const initialLook: Partial<Record<LookLayer, Worn>> = {
   bottom: { productId: byGarment("jeans").id, color: byGarment("jeans").colors[0].name, size: null },
 };
 
-const ease = [0.2, 0.7, 0.2, 1] as const;
+const ease = [0.32, 0.72, 0, 1] as const; // curva das sheets do iOS
 
 export function FittingRoom() {
   const hydrated = useShopHydrated();

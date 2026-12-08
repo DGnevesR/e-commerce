@@ -11,6 +11,7 @@ import { db } from "../db/client.ts";
 import { carts, newsletter, orders, stock } from "../db/schema.ts";
 import { currentUser, requireUser } from "../lib/auth.ts";
 import { loadCatalog } from "../lib/catalog.ts";
+import { lookupCep } from "../lib/cep.ts";
 import { pixPayload } from "../lib/pix.ts";
 
 const PIX_KEY = process.env.PIX_KEY ?? "pix@vestra.com.br";
@@ -55,9 +56,14 @@ function orderNumber() {
 }
 
 export async function checkoutRoutes(app: FastifyInstance) {
-  app.post("/api/shipping/quote", async (req) => {
+  // Cotação: confere o CEP no ViaCEP e devolve o local de entrega junto com as opções.
+  // Se o ViaCEP estiver fora do ar, cota normalmente e `location` vem nulo.
+  app.post("/api/shipping/quote", async (req, reply) => {
     const { cep, subtotal } = z.object({ cep: z.string().refine(isValidCep, "CEP inválido."), subtotal: z.number().min(0).default(0) }).parse(req.body);
+    const found = await lookupCep(onlyDigits(cep));
+    if (found.status === "notfound") return reply.code(404).send({ error: "CEP não encontrado." });
     return {
+      location: found.status === "ok" ? found.address : null,
       options: quoteShipping(cep).map((o) => ({ ...o, price: o.id === "pac" && subtotal >= rules.freeShippingFrom ? 0 : o.price })),
     };
   });
@@ -66,14 +72,10 @@ export async function checkoutRoutes(app: FastifyInstance) {
   app.get<{ Params: { cep: string } }>("/api/cep/:cep", async (req, reply) => {
     const cep = onlyDigits(req.params.cep);
     if (cep.length !== 8) return reply.code(400).send({ error: "CEP inválido." });
-    try {
-      const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: AbortSignal.timeout(4000) });
-      const data = (await res.json()) as { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string };
-      if (data.erro) return reply.code(404).send({ error: "CEP não encontrado." });
-      return { cep, street: data.logradouro ?? "", district: data.bairro ?? "", city: data.localidade ?? "", uf: data.uf ?? "" };
-    } catch {
-      return reply.code(503).send({ error: "Busca de CEP indisponível. Preencha o endereço." });
-    }
+    const found = await lookupCep(cep);
+    if (found.status === "notfound") return reply.code(404).send({ error: "CEP não encontrado." });
+    if (found.status === "unavailable") return reply.code(503).send({ error: "Busca de CEP indisponível. Preencha o endereço." });
+    return found.address;
   });
 
   app.post("/api/coupons/validate", async (req) => {
@@ -106,6 +108,7 @@ export async function checkoutRoutes(app: FastifyInstance) {
       if (!p) return reply.code(400).send({ error: "Produto não encontrado." });
       if (!p.colors.some((c) => c.name === it.color)) return reply.code(400).send({ error: `Cor indisponível: ${p.name}.` });
     }
+    if ((await lookupCep(onlyDigits(input.address.cep))).status === "notfound") return reply.code(400).send({ error: "CEP não encontrado." });
     const option = quoteShipping(input.address.cep).find((o) => o.id === input.shippingId)!;
     const lines = input.items.map((i, k) => ({ ...i, key: String(k) }));
     const t = computeTotals(lines, find, input.coupon ?? null, option);

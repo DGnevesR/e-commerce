@@ -20,7 +20,8 @@ const preview = process.argv[2];
  */
 export const GARMENTS = [
   // A camiseta não pende centrada no gancho: eixo medido pelas bainhas das mangas.
-  { id: "tee", box: [30, 380, 474, 950], axis: 191, clean: "left", method: "dark", neck: { cx: 194, cy: 494, rx: 46, ry: 18 } },
+  // A lateral direita fica atrás do moletom (x > ~292): usa o lado esquerdo espelhado (a estampa termina antes).
+  { id: "tee", box: [30, 380, 474, 950], axis: 191, clean: "left", method: "dark", mirrorPixels: (x) => x > 292, neck: { cx: 196, cy: 503, rx: 50, ry: 30 } },
   { id: "hoodie", box: [296, 540, 492, 968], axis: 419.5, clean: "right", method: "dark", mirrorPixels: (x) => x < 372, neck: { cx: 419, cy: 512, rx: 22, ry: 18 } },
   // A borda direita da calça encosta na manga da camisa: limita por uma reta da cintura à barra.
   // A manga do moletom passa na frente da perna esquerda: ali usa os pixels espelhados.
@@ -146,17 +147,55 @@ export async function cutAll() {
     const ch = by1 - by0 + 1;
     const rgba = Buffer.alloc(cw * ch * 4);
     const alpha = Buffer.alloc(cw * ch);
+    const px3 = (sx, sy) => (sy * w + Math.min(w - 1, Math.max(0, sx))) * 3;
+    const lumAt = (i) => 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    // Emenda do espelho: peso 1 dentro da área espelhada e rampa suave para fora
+    // (FEATHER px), senão aparece um "corte" reto onde a troca acontece.
+    const FEATHER = 14;
+    const mirrorW = new Float32Array(cw * ch);
+    if (g.mirrorPixels) {
+      const hard = new Uint8Array(cw * ch);
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) hard[y * cw + x] = g.mirrorPixels(x + bx0, y + by0) ? 1 : 0;
+      // Distância (em px, aproximada por caixas) até a área espelhada.
+      const dist = new Float32Array(cw * ch).fill(Infinity);
+      for (let i = 0; i < hard.length; i++) if (hard[i]) dist[i] = 0;
+      for (let pass = 0; pass < 2; pass++)
+        for (let y = 0; y < ch; y++)
+          for (let x = 0; x < cw; x++) {
+            const yy = pass ? ch - 1 - y : y;
+            const xx = pass ? cw - 1 - x : x;
+            const i = yy * cw + xx;
+            const d = pass ? 1 : -1;
+            const nx = xx + d;
+            const ny = yy + d;
+            if (nx >= 0 && nx < cw) dist[i] = Math.min(dist[i], dist[yy * cw + nx] + 1);
+            if (ny >= 0 && ny < ch) dist[i] = Math.min(dist[i], dist[ny * cw + xx] + 1);
+          }
+      for (let i = 0; i < dist.length; i++) mirrorW[i] = dist[i] === 0 ? 1 : Math.max(0, 1 - dist[i] / FEATHER) ** 2;
+    }
+    // Mesmo brilho dos dois lados da emenda: compara original × espelho na faixa de transição.
+    let gain = 1;
+    if (g.mirrorPixels) {
+      let a = 0;
+      let b = 0;
+      for (let y = 0; y < ch; y++)
+        for (let x = 0; x < cw; x++) {
+          const k = mirrorW[y * cw + x];
+          if (k <= 0 || k >= 1 || !full[(y + by0) * w + x + bx0]) continue;
+          a += lumAt(px3(x + bx0, y + by0));
+          b += lumAt(px3(Math.round(2 * ax - (x + bx0)), y + by0));
+        }
+      if (a > 0 && b > 0) gain = Math.min(1.35, Math.max(0.75, a / b));
+    }
     for (let y = 0; y < ch; y++)
       for (let x = 0; x < cw; x++) {
         const sx = x + bx0;
         const sy = y + by0;
-        const useMirror = g.mirrorPixels?.(sx, sy);
-        const px = useMirror ? Math.round(2 * ax - sx) : sx;
-        const si = (sy * w + Math.min(w - 1, Math.max(0, px))) * 3;
+        const k = mirrorW[y * cw + x];
+        const so = px3(sx, sy);
+        const sm = px3(Math.round(2 * ax - sx), sy);
         const o = (y * cw + x) * 4;
-        rgba[o] = data[si];
-        rgba[o + 1] = data[si + 1];
-        rgba[o + 2] = data[si + 2];
+        for (let c = 0; c < 3; c++) rgba[o + c] = Math.round(Math.min(255, data[so + c] * (1 - k) + data[sm + c] * gain * k));
         alpha[y * cw + x] = full[sy * w + sx] ? 255 : 0;
       }
     // Borda suave: média 3x3 só no alfa.

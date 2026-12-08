@@ -1,0 +1,29 @@
+{
+  "name": "vestra-backend",
+  "private": true,
+  "type": "module",
+  "description": "API da loja: catálogo, contas, sacola, favoritos, frete, cupons, pedidos e pagamentos (simulados).",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:seed": "tsx src/db/seed.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/app.test.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.2",
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

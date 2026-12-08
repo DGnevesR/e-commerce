@@ -16,6 +16,11 @@
 
   --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
   --animate-fade-in: fade-in 0.3s var(--ease-soft) both;
+  --animate-rise: rise 0.8s var(--ease-soft) both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-sway: sway 5s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-bump: bump 0.45s var(--ease-soft);
 
   @keyframes fade-in {
     from {
@@ -27,6 +32,63 @@
       transform: none;
     }
   }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(28px);
+      clip-path: inset(0 0 100% 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      clip-path: inset(0 0 0 0);
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+  /* Roupa pendurada balançando no cabide (gira a partir do gancho). */
+  @keyframes sway {
+    0%,
+    100% {
+      transform: rotate(-1.2deg);
+    }
+    50% {
+      transform: rotate(1.2deg);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: -200% 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
+  }
+  @keyframes bump {
+    0% {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.35);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+}
+
+/* Esqueleto de carregamento com brilho passando. */
+@utility skeleton {
+  background: linear-gradient(90deg, var(--color-studio) 25%, var(--color-white) 50%, var(--color-studio) 75%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
 }
 
 @theme inline {

@@ -1,0 +1,11 @@
+{
+  "name": "vestra",
+  "private": true,
+  "description": "Loja VESTRA: site (frontend/), API (backend/) e ferramentas (tools/).",
+  "scripts": {
+    "setup": "npm --prefix frontend install && npm --prefix backend install && npm --prefix tools install",
+    "dev": "node scripts/dev.mjs",
+    "test": "npm --prefix backend test",
+    "build": "npm --prefix frontend run build"
+  }
+}

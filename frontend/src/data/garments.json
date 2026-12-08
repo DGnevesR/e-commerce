@@ -1,0 +1,146 @@
+{
+  "tee": {
+    "width": 293,
+    "height": 442,
+    "source": {
+      "x": 45,
+      "y": 505
+    },
+    "axis": 146,
+    "scale": 2,
+    "colors": [
+      {
+        "slug": "preto-lavado",
+        "name": "Preto lavado",
+        "hex": "#2a2a2a",
+        "image": "/products/tee-preto-lavado.webp"
+      },
+      {
+        "slug": "grafite",
+        "name": "Grafite",
+        "hex": "#5b5d60",
+        "image": "/products/tee-grafite.webp"
+      },
+      {
+        "slug": "off-white",
+        "name": "Off-white",
+        "hex": "#e9e4d8",
+        "image": "/products/tee-off-white.webp"
+      },
+      {
+        "slug": "marrom-cafe",
+        "name": "Marrom café",
+        "hex": "#4a3529",
+        "image": "/products/tee-marrom-cafe.webp"
+      },
+      {
+        "slug": "verde-militar",
+        "name": "Verde militar",
+        "hex": "#4b5236",
+        "image": "/products/tee-verde-militar.webp"
+      }
+    ]
+  },
+  "hoodie": {
+    "width": 252,
+    "height": 485,
+    "source": {
+      "x": 294,
+      "y": 489
+    },
+    "axis": 125.5,
+    "scale": 2,
+    "colors": [
+      {
+        "slug": "preto",
+        "name": "Preto",
+        "hex": "#1f1f1f",
+        "image": "/products/hoodie-preto.webp"
+      },
+      {
+        "slug": "cinza-mescla",
+        "name": "Cinza mescla",
+        "hex": "#8f8f8c",
+        "image": "/products/hoodie-cinza-mescla.webp"
+      },
+      {
+        "slug": "marinho",
+        "name": "Marinho",
+        "hex": "#232c42",
+        "image": "/products/hoodie-marinho.webp"
+      },
+      {
+        "slug": "marrom",
+        "name": "Marrom",
+        "hex": "#4b3326",
+        "image": "/products/hoodie-marrom.webp"
+      }
+    ]
+  },
+  "jeans": {
+    "width": 302,
+    "height": 588,
+    "source": {
+      "x": 497,
+      "y": 497
+    },
+    "axis": 150.5,
+    "scale": 2,
+    "colors": [
+      {
+        "slug": "preto-lavado",
+        "name": "Preto lavado",
+        "hex": "#2c2c2c",
+        "image": "/products/jeans-preto-lavado.webp"
+      },
+      {
+        "slug": "indigo",
+        "name": "Índigo",
+        "hex": "#33476b",
+        "image": "/products/jeans-indigo.webp"
+      },
+      {
+        "slug": "cinza-claro",
+        "name": "Cinza claro",
+        "hex": "#a9aaa8",
+        "image": "/products/jeans-cinza-claro.webp"
+      }
+    ]
+  },
+  "shirt": {
+    "width": 316,
+    "height": 513,
+    "source": {
+      "x": 736,
+      "y": 507
+    },
+    "axis": 148,
+    "scale": 2,
+    "colors": [
+      {
+        "slug": "off-white",
+        "name": "Off-white",
+        "hex": "#ece6da",
+        "image": "/products/shirt-off-white.webp"
+      },
+      {
+        "slug": "areia",
+        "name": "Areia",
+        "hex": "#d8c6a5",
+        "image": "/products/shirt-areia.webp"
+      },
+      {
+        "slug": "verde-salvia",
+        "name": "Verde sálvia",
+        "hex": "#b4bea5",
+        "image": "/products/shirt-verde-salvia.webp"
+      },
+      {
+        "slug": "azul-ceu",
+        "name": "Azul céu",
+        "hex": "#b9cde0",
+        "image": "/products/shirt-azul-ceu.webp"
+      }
+    ]
+  }
+}

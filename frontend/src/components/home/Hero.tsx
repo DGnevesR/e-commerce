@@ -1,96 +1,126 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ButtonLink } from "@/components/ui/bits";
-import { editorial } from "@/data/categories";
+import garments from "@/data/garments.json";
+import { getDrop, imagesFor } from "@/lib/catalog";
 import { useReducedMotion } from "@/lib/hooks";
+import { brl } from "@/lib/pricing";
 
-const SLIDES = editorial.hero;
+const DROP = getDrop();
+/** Todas as peças vêm da mesma foto: a proporção entre elas é real. */
+const W = (id: keyof typeof garments) => garments[id].width;
+const ease = [0.2, 0.7, 0.2, 1] as const;
+
+function Hanger() {
+  return (
+    <svg viewBox="0 0 40 46" className="mx-auto h-9 w-8 text-ink/80 sm:h-12 sm:w-10" aria-hidden>
+      <path d="M20 44 V30 M20 30 C20 20 12 22 12 14 C12 8 16 4 20 4 C24 4 27 7 27 11" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export function Hero() {
-  const [i, setI] = useState(0);
-  const [hover, setHover] = useState(false);
-  const [stopped, setStopped] = useState(false);
   const reduced = useReducedMotion();
-  const playing = !hover && !stopped && !reduced;
+  const [shade, setShade] = useState(0);
+  const [hover, setHover] = useState<string | null>(null);
 
+  // Troca as cores das peças em sequência (mostra as variações do drop).
   useEffect(() => {
-    if (!playing) return;
-    const t = setInterval(() => setI((v) => (v + 1) % SLIDES.length), 6500);
+    if (reduced || hover) return;
+    const t = setInterval(() => setShade((v) => v + 1), 3200);
     return () => clearInterval(t);
-  }, [playing]);
-
-  const go = (d: number) => setI((v) => (v + d + SLIDES.length) % SLIDES.length);
+  }, [reduced, hover]);
 
   return (
-    <section
-      aria-roledescription="carrossel"
-      aria-label="Destaques"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      onFocusCapture={() => setHover(true)}
-      onBlurCapture={() => setHover(false)}
-      className="on-dark relative isolate h-[min(78svh,720px)] min-h-[520px] overflow-hidden bg-ink text-white"
-    >
-      {SLIDES.map((s, k) => (
-        <div
-          key={s.title}
-          role="group"
-          aria-roledescription="slide"
-          aria-label={`${k + 1} de ${SLIDES.length}`}
-          aria-hidden={k !== i}
-          inert={k !== i}
-          className={`absolute inset-0 transition-opacity duration-700 ease-soft ${k === i ? "opacity-100" : "opacity-0"}`}
-        >
-          <Image src={s.image} alt="" fill preload={k === 0} sizes="100vw" style={{ objectPosition: s.focus }} className={`object-cover grayscale transition-transform duration-[7000ms] ease-out ${k === i ? "scale-105" : "scale-100"}`} />
-          <div className="absolute inset-0 bg-gradient-to-r from-ink/80 via-ink/40 to-ink/10" />
-          <div className="container-site relative flex h-full flex-col justify-end pb-20 sm:justify-center sm:pb-0">
-            <p className="font-mono text-xs text-white/75 sm:text-sm">{s.kicker}</p>
-            <h1 className="display mt-3 max-w-[12ch] text-[clamp(3rem,10vw,7.5rem)]">{s.title}</h1>
-            <p className="mt-5 max-w-md text-lg text-white/85">{s.text}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href={s.primary.href} variant="light">
-                {s.primary.label}
-              </ButtonLink>
-              <ButtonLink href={s.secondary.href} variant="ghostLight">
-                {s.secondary.label}
-              </ButtonLink>
-            </div>
-          </div>
-        </div>
-      ))}
+    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-[radial-gradient(ellipse_at_50%_20%,var(--color-white),var(--color-studio)_55%,var(--color-studio-deep))]">
+      {/* Cantos em mono, como nos pôsteres de drop. */}
+      <div className="container-site relative z-20 flex justify-between pt-6 font-mono text-[11px] uppercase sm:text-xs">
+        <p>
+          Lançamento
+          <br />
+          limitado
+        </p>
+        <p className="text-right">
+          Drop 001
+          <br />
+          Dez 2026
+        </p>
+      </div>
 
-      <div className="container-site absolute inset-x-0 bottom-5 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          {SLIDES.map((s, k) => (
-            <button
-              key={s.title}
-              type="button"
-              onClick={() => setI(k)}
-              aria-label={`Ir para o destaque ${k + 1}`}
-              aria-current={k === i}
-              className="group/dot grid h-6 place-items-center"
-            >
-              <span className={`block h-1 rounded-full transition-[width,background-color] duration-300 ${k === i ? "w-10 bg-white" : "w-5 bg-white/40 group-hover/dot:bg-white/70"}`} />
-            </button>
-          ))}
+      {/* Palavra gigante atrás das roupas. */}
+      <p aria-hidden className="display pointer-events-none absolute inset-x-0 top-[24%] z-0 select-none text-center text-[clamp(4.5rem,19vw,17rem)] text-white [text-shadow:0_2px_30px_rgb(0_0_0/0.06)]">
+        <motion.span initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease }} className="inline-block">
+          Nova era
+        </motion.span>
+      </p>
+
+      {/* Arara com as peças. */}
+      <div className="container-site relative z-10 mt-6 sm:mt-10">
+        <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.9, ease }} className="mx-auto h-[5px] max-w-5xl origin-left rounded-full bg-gradient-to-b from-ink/60 via-ink to-ink/70 shadow-[0_2px_4px_rgb(0_0_0/0.25)]" />
+        <ul className="mx-auto -mt-[3px] flex max-w-5xl items-start justify-center gap-[2.5%]">
+          {DROP.map((p, i) => {
+            const id = p.tryOn!;
+            const color = p.colors[(shade + i) % p.colors.length];
+            return (
+              <motion.li
+                key={p.id}
+                initial={{ opacity: 0, y: -60 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.9, ease, delay: 0.35 + i * 0.12 }}
+                style={{ width: `${(W(id) / 1270) * 100}%` }}
+                className="relative"
+                onMouseEnter={() => setHover(p.id)}
+                onMouseLeave={() => setHover(null)}
+              >
+                <Link href={`/produto/${p.slug}`} className="group block origin-top animate-sway" style={{ animationDelay: `${i * -1.3}s` }} aria-label={`${p.name}, ${color.name}`}>
+                  <Hanger />
+                  <div className="relative -mt-1 transition-transform duration-500 ease-soft group-hover:-translate-y-3" style={{ aspectRatio: `${W(id)} / ${garments[id].height}` }}>
+                    <AnimatePresence initial={false}>
+                      <motion.span key={color.name} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }} className="absolute inset-0">
+                        <Image src={imagesFor(p, color.name)[0]} alt="" fill preload={i < 2} sizes="(min-width:1024px) 22vw, 24vw" className="object-contain" />
+                      </motion.span>
+                    </AnimatePresence>
+                  </div>
+                  <span className="pointer-events-none absolute left-1/2 top-[45%] hidden -translate-x-1/2 translate-y-2 whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-xs text-white opacity-0 shadow-lg transition-[opacity,transform] duration-300 group-hover:translate-y-0 group-hover:opacity-100 md:block">
+                    {p.name.split(" ").slice(0, 2).join(" ")} · {brl(p.price)}
+                  </span>
+                </Link>
+                {/* Sombra no "chão", como na foto de estúdio. */}
+                <span aria-hidden className="absolute -bottom-10 left-[10%] h-4 w-[80%] rounded-[50%] bg-ink/25 blur-md sm:-bottom-16 sm:h-6" />
+              </motion.li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="container-site relative z-20 flex flex-col items-center pb-12 pt-20 text-center sm:pt-28">
+        <h1 id="hero-title" className="display max-w-3xl text-3xl sm:text-5xl">
+          Quatro peças. Dezesseis cores.
+        </h1>
+        <p className="mt-4 max-w-md text-ink-soft">Prove no manequim 3D com a sua altura e o seu peso antes de comprar.</p>
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <ButtonLink href="/categoria/drop-001">Comprar o drop</ButtonLink>
+          <ButtonLink href="/monte-seu-look" variant="secondary">
+            Abrir o provador 3D
+          </ButtonLink>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="mr-2 font-mono text-xs text-white/70">
-            {String(i + 1).padStart(2, "0")} / {String(SLIDES.length).padStart(2, "0")}
-          </span>
-          <button type="button" onClick={() => setStopped((v) => !v)} aria-label={stopped ? "Retomar rotação" : "Pausar rotação"} className="grid size-9 place-items-center rounded-full border border-white/40 hover:bg-white hover:text-ink">
-            {stopped ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
-          </button>
-          <button type="button" onClick={() => go(-1)} aria-label="Destaque anterior" className="grid size-9 place-items-center rounded-full border border-white/40 hover:bg-white hover:text-ink">
-            <ChevronLeft aria-hidden className="size-4" />
-          </button>
-          <button type="button" onClick={() => go(1)} aria-label="Próximo destaque" className="grid size-9 place-items-center rounded-full border border-white/40 hover:bg-white hover:text-ink">
-            <ChevronRight aria-hidden className="size-4" />
-          </button>
-        </div>
+      </div>
+
+      <div className="container-site relative z-20 flex justify-between pb-6 font-mono text-[11px] uppercase sm:text-xs">
+        <p>
+          Nunca
+          <br />
+          básico
+        </p>
+        <Link href="/categoria/drop-001" className="text-right underline-offset-4 hover:underline">
+          Ver
+          <br />
+          tudo →
+        </Link>
       </div>
     </section>
   );

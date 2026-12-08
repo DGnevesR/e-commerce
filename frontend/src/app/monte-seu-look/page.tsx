@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { OutfitBuilder } from "./OutfitBuilder";
+import { FittingRoom } from "./FittingRoom";
 
 export const metadata: Metadata = {
-  title: "Monte seu look",
-  description: "Combine peças no provador virtual e leve o look inteiro de uma vez.",
+  title: "Monte seu look — provador virtual",
+  description: "Informe altura e peso, veja o manequim 3D com o seu corpo e prove as peças do Drop 001 em várias cores.",
 };
 
 export default function OutfitPage() {
-  return <OutfitBuilder />;
+  return <FittingRoom />;
 }

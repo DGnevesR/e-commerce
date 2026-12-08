@@ -1,39 +1,34 @@
 # E-commerce de Moda — VESTRA (nome provisório)
 
-Loja virtual de roupas: streetwear, moda feminina, masculina, esportiva, infantil, calçados e acessórios.
+Loja de streetwear com **provador virtual 3D**: a pessoa digita altura e peso, o manequim (gerado no Blender) se ajusta ao corpo e as peças do Drop 001 vestem em qualquer cor e tamanho.
 
-## Rodar o frontend
+## Rodar tudo
 
-Precisa do [Node.js](https://nodejs.org) 20 ou mais novo (recomendado: LTS atual).
+Precisa do [Node.js](https://nodejs.org) 22+ (LTS atual recomendado).
 
 ```bash
-cd frontend
-npm install
-npm run dev
+npm run setup   # instala site, API e ferramentas (uma vez)
+npm run dev     # API em :4000 + site em http://localhost:3000
+npm test        # testes da API
 ```
 
-Abra http://localhost:3000. Antes de abrir um PR: `npm run lint` e `npm run build`.
+O site chama a API pelo próprio domínio (`/api/*` → `localhost:4000`). Sem a API no ar, navegação e provador funcionam; conta, pedidos e newsletter mostram aviso.
 
-## O que tem aqui
+## Pastas
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `frontend/` | Next.js 16 + React 19 + TypeScript + Tailwind v4 (dados mockados) |
-| `vault/` | Cofre do **Obsidian** com o prompt mestre, design system, regras de negócio, roadmap e decisões. Abra a pasta `vault` no Obsidian. |
-| `.claude/` | Configuração do Claude Code: plugins (Hallmark, Ponytail, frontend-design, Obsidian, Astryx), comandos Elephant/Goldfish e skills Hairline |
-| `CLAUDE.md` | Instruções que o Claude Code lê em toda sessão |
+| `frontend/` | Next.js 16 + React 19 + TypeScript + Tailwind v4 + Three.js (provador) + Motion (animações) |
+| `backend/` | API Fastify + Drizzle ORM + Postgres (PGlite em dev, sem instalar nada) — contas, sacola, favoritos, frete, CEP, cupons, pedidos, PIX |
+| `tools/` | Recorte das roupas + variações de cor (`npm run garments`) e geração dos corpos no Blender (`npm run bodies`) |
+| `vault/` | Cofre do **Obsidian**: prompt mestre, design, regras de negócio, decisões (ADRs), roadmap |
+| `.claude/` | Plugins, comandos e skills do Claude Code |
+
+## Imagens e modelos
+
+- Fotos de produto **sem pessoas**. As peças do Drop 001 são recortes da foto da arara (`tools/garments/source/rack.webp`) com cores geradas por script.
+- Manequins: `frontend/public/models/body-*.glb` (Blender 5.3, shape keys *slim*/*heavy*). Medidas em `frontend/src/data/bodies.json`.
 
 ## Branches
 
-| Branch | Uso |
-| --- | --- |
-| `master` | Código estável (só recebe merge via PR) |
-| `davi_dev` | Desenvolvimento do Davi |
-| `agnes_dev` | Desenvolvimento da Agnes |
-
-Fluxo completo em `vault/04 - Técnico/Fluxo de Git.md`.
-
-## Roadmap
-
-1. **Frontend** com dados mockados ✅ (primeira versão)
-2. **Backend**: API, banco, login, pagamentos (PIX/cartão/boleto), frete real — ver `vault/04 - Técnico/Plano do backend.md`
+`master` (estável, só via PR) · `davi_dev` · `agnes_dev` — fluxo em `vault/04 - Técnico/Fluxo de Git.md`.

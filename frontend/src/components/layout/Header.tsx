@@ -27,7 +27,7 @@ export function Logo({ className = "" }: { className?: string }) {
 function Count({ n }: { n: number }) {
   if (!n) return null;
   return (
-    <span className="absolute -right-0.5 -top-0.5 grid min-w-[18px] place-items-center rounded-full bg-ink px-1 font-mono text-[10px] leading-[18px] text-white">
+    <span key={n} className="absolute -right-0.5 -top-0.5 grid min-w-[18px] animate-bump place-items-center rounded-full bg-ink px-1 font-mono text-[10px] leading-[18px] text-white">
       {n > 99 ? "99+" : n}
     </span>
   );
@@ -67,7 +67,7 @@ export function Header() {
         <nav aria-label="Atalhos" className="ml-auto flex items-center">
           <IconLink href="/favoritos" label="Favoritos" Icon={Heart} count={hydrated ? favCount : 0} className="hidden sm:block" />
           <IconLink href="/conta" label="Minha conta" Icon={User} className="hidden sm:block" />
-          <button type="button" onClick={openCart} aria-label={`Abrir sacola${bag ? ` (${bag} itens)` : ""}`} className="relative rounded-full p-2.5 transition-colors hover:bg-studio">
+          <button type="button" data-cart-target onClick={openCart} aria-label={`Abrir sacola${bag ? ` (${bag} itens)` : ""}`} className="relative rounded-full p-2.5 transition-colors hover:bg-studio">
             <ShoppingBag aria-hidden className="size-[22px]" />
             <Count n={bag} />
           </button>
@@ -111,8 +111,12 @@ export function Header() {
                           </li>
                         ))}
                       </ul>
-                      <Link href={href} className="relative col-span-4 aspect-[16/10] overflow-hidden rounded-2xl bg-studio" tabIndex={-1}>
-                        <Image src={c.image} alt="" fill sizes="30vw" className="object-cover grayscale" />
+                      <Link href={href} className="col-span-4 flex aspect-[16/10] items-end justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-b from-studio to-studio-deep px-4 pt-4" tabIndex={-1}>
+                        {c.images.slice(0, 3).map((src) => (
+                          <span key={src} className={`relative h-[85%] flex-1 ${src.startsWith("/") ? "" : "overflow-hidden rounded-xl bg-white"}`}>
+                            <Image src={src} alt="" fill sizes="10vw" className={src.startsWith("/") ? "object-contain" : "object-cover mix-blend-multiply"} />
+                          </span>
+                        ))}
                       </Link>
                     </div>
                   </div>

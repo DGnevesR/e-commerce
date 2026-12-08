@@ -1,52 +1,48 @@
 ---
 tags: [ecommerce, checklist]
+atualizado: 2026-12-08
 ---
 
 # Checklist de funcionalidades
 
-Legenda: ✅ pronto · 🟡 simulado no frontend (precisa backend) · ⬜ falta
+Legenda: ✅ pronto · 🟡 funciona, mas com parte simulada · ⬜ falta
 
 ## Navegação e descoberta
-- ✅ Barra de anúncios rotativa
-- ✅ Header fixo com logo, busca, favoritos, conta, sacola
-- ✅ Busca com sugestões e buscas recentes
-- ✅ Barra de categorias + mega menu
-- ✅ Barra inferior no celular
-- ✅ Breadcrumbs
-- ✅ Página 404
+- ✅ Barra de anúncios · ✅ Header com busca (sugestões + buscas recentes) · ✅ Mega menu
+- ✅ Barra inferior no celular · ✅ Breadcrumbs · ✅ 404 · ✅ Transição entre páginas
 
 ## Home
-- ✅ Hero em carrossel · ✅ Benefícios · ✅ Categorias
-- ✅ Baseado no seu gosto (localStorage) · ✅ Promoção relâmpago com contagem
-- ✅ Banners · ✅ Mais vendidos · ✅ Teaser de drop · ✅ Novidades · ✅ Lookbook · 🟡 Newsletter
+- ✅ Hero com as peças do drop penduradas, balançando e trocando de cor
+- ✅ Drop 001 · ✅ Categorias (só imagens de produto) · ✅ Baseado no seu gosto
+- ✅ Chamada do provador 3D · ✅ Banners com recortes · ✅ Promoção relâmpago
+- ✅ Teaser do próximo drop · ✅ Newsletter (grava na API)
 
-## Catálogo
-- ✅ Filtros (tipo, tamanho, cor, preço, promoção) na URL
-- ✅ Ordenação · ✅ Chips de filtros ativos · ✅ Carregar mais · ✅ Estado vazio
-- ⬜ Filtro por marca (quando houver mais marcas)
+## Catálogo e produto
+- ✅ Filtros/ordenação na URL · ✅ Carregar mais · ✅ Animação de entrada dos cards
+- ✅ Troca de cor muda as fotos · ✅ Lupa na galeria · ✅ Tamanho sugerido pelo corpo
+- ✅ Guia de medidas · 🟡 Frete por CEP (preços fixos) · ✅ SEO + JSON-LD
+- ⬜ Avise-me de tamanho esgotado · ⬜ Avaliações escritas pelo cliente no site (API pronta)
 
-## Produto
-- ✅ Galeria · ✅ Cores e tamanhos · ✅ Esgotado/últimas unidades
-- ✅ Guia de medidas · 🟡 Frete por CEP · ✅ Parcelamento e PIX
-- ✅ Complete o look · 🟡 Avaliações (dados de exemplo) · ✅ Vistos recentemente
-- ✅ SEO + JSON-LD
-- ⬜ Avise-me quando chegar (tamanho esgotado)
-- ⬜ Zoom na foto
+## Provador virtual (Monte seu Look)
+- ✅ Manequins 3D do Blender (feminino/masculino) · ✅ Altura e peso adaptam o corpo
+- ✅ IMC, silhueta e medidas estimadas · ✅ Tamanho sugerido e caimento por tamanho
+- ✅ 4 peças × 3–5 cores · ✅ Camadas (calça, camiseta/camisa, moletom)
+- ✅ Medidas no manequim · ✅ Baixar imagem do look · ✅ Salvar look · ✅ Levar o look
+- ⬜ Mais peças no provador (calçados/acessórios) · ⬜ Roupas modeladas em 3D
 
 ## Compra
-- ✅ Gaveta da sacola · ✅ Página da sacola · ✅ Barra de frete grátis
-- 🟡 Cupons · 🟡 Frete · 🟡 Checkout (PIX, cartão, boleto) · 🟡 Pedido confirmado
-- ⬜ Pagamento real · ⬜ Antifraude · ⬜ E-mail de confirmação
+- ✅ Sacola (gaveta + página) · ✅ Miniatura voando até a sacola · ✅ Cupons
+- ✅ CEP preenche o endereço (ViaCEP) · ✅ CPF e cartão (Luhn) validados
+- ✅ Pedido criado na API com preço/estoque conferidos no servidor
+- 🟡 PIX (BR Code válido, chave de exemplo) · 🟡 Boleto (exemplo) · 🟡 Cartão (aprovação simulada)
+- ⬜ Gateway de pagamento real + webhook · ⬜ E-mail de confirmação
 
 ## Conta
-- ✅ Favoritos · 🟡 Entrar/criar conta · 🟡 Meus pedidos (vazio)
-- ⬜ Endereços salvos · ⬜ Rastreio de pedido · ⬜ Trocas e devoluções online
-
-## Diferenciais
-- ✅ Monte seu Look (salvar + comprar o look)
+- ✅ Cadastro/login reais (scrypt + cookie httpOnly) · ✅ Sacola e favoritos salvos na conta
+- ✅ Meus pedidos · ⬜ Endereços salvos · ⬜ Rastreio · ⬜ Recuperar senha
 
 ## Qualidade
-- ✅ Responsivo 360–1920px · ✅ Foco visível · ✅ Reduced motion
-- ⬜ Testes E2E · ⬜ Auditoria Lighthouse documentada
+- ✅ Lint + build · ✅ 5 testes da API · ✅ Responsivo (375px testado) · ✅ Reduced motion
+- ⬜ Testes E2E (Playwright) · ⬜ Painel administrativo
 
-Relacionados: [[Regras de negócio]] · [[Roadmap]]
+Relacionados: [[ADR-003 Backend]] · [[ADR-004 Provador virtual]] · [[Roadmap]]

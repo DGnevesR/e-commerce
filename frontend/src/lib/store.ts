@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { CartItem, SavedLook, ShippingOption } from "./types";
+import type { BodyProfile, CartItem, SavedLook, ShippingOption } from "./types";
 
 interface ShopState {
   cart: CartItem[];
@@ -14,6 +14,9 @@ interface ShopState {
   user: { name: string; email: string } | null;
   coupon: string | null;
   shipping: { cep: string; option: ShippingOption } | null;
+  /** Altura/peso do provador (também sugere tamanho na página de produto). */
+  body: BodyProfile | null;
+  setBody: (b: BodyProfile) => void;
 
   addToCart: (productId: string, color: string, size: string, qty?: number) => void;
   setQty: (key: string, qty: number) => void;
@@ -29,6 +32,8 @@ interface ShopState {
   removeLook: (id: string) => void;
   signIn: (user: { name: string; email: string }) => void;
   signOut: () => void;
+  /** Junta a sacola/favoritos da conta (servidor) com os deste navegador. */
+  mergeAccount: (cart: Omit<CartItem, "key">[], favorites: string[]) => void;
 }
 
 const MAX_QTY = 10;
@@ -45,6 +50,8 @@ export const useShop = create<ShopState>()(
       user: null,
       coupon: null,
       shipping: null,
+      body: null,
+      setBody: (body) => set({ body }),
 
       addToCart: (productId, color, size, qty = 1) =>
         set((s) => {
@@ -82,13 +89,29 @@ export const useShop = create<ShopState>()(
       removeLook: (id) => set((s) => ({ looks: s.looks.filter((l) => l.id !== id) })),
       signIn: (user) => set({ user }),
       signOut: () => set({ user: null }),
+      mergeAccount: (serverCart, serverFavs) =>
+        set((s) => {
+          const merged = new Map(s.cart.map((c) => [c.key, c]));
+          for (const it of serverCart) {
+            const key = `${it.productId}|${it.color}|${it.size}`;
+            const local = merged.get(key);
+            merged.set(key, { ...it, key, qty: Math.min(MAX_QTY, Math.max(local?.qty ?? 0, it.qty)) });
+          }
+          return { cart: [...merged.values()], favorites: [...new Set([...s.favorites, ...serverFavs])] };
+        }),
     }),
     {
       name: "vestra-store",
       // window.* para não tocar no localStorage experimental do Node no servidor.
       storage: createJSONStorage(() => window.localStorage),
       skipHydration: true,
-      partialize: ({ cart, favorites, recent, looks, searches, user, coupon, shipping }) => ({
+      // v2: catálogo novo (ids mudaram) e looks com cor/tamanho → zera listas antigas.
+      version: 2,
+      migrate: (persisted, from) => {
+        const s = persisted as Partial<ShopState>;
+        return from < 2 ? { ...s, cart: [], favorites: [], recent: [], looks: [] } : s;
+      },
+      partialize: ({ cart, favorites, recent, looks, searches, user, coupon, shipping, body }) => ({
         cart,
         favorites,
         recent,
@@ -97,6 +120,7 @@ export const useShop = create<ShopState>()(
         user,
         coupon,
         shipping,
+        body,
       }),
     },
   ),
@@ -121,15 +145,25 @@ export interface Toast {
   hrefLabel?: string;
 }
 
+export interface Fly {
+  id: number;
+  src: string;
+  from: { x: number; y: number; w: number; h: number };
+}
+
 interface UiState {
   cartOpen: boolean;
   menuOpen: boolean;
   toasts: Toast[];
+  /** Imagem "voando" até a sacola ao adicionar um produto. */
+  flights: Fly[];
   openCart: () => void;
   closeCart: () => void;
   setMenu: (open: boolean) => void;
   toast: (t: Omit<Toast, "id">) => void;
   dismiss: (id: number) => void;
+  flyToCart: (src: string, rect: DOMRect) => void;
+  landed: (id: number) => void;
 }
 
 let toastId = 0;
@@ -138,6 +172,10 @@ export const useUi = create<UiState>()((set) => ({
   cartOpen: false,
   menuOpen: false,
   toasts: [],
+  flights: [],
+  flyToCart: (src, r) =>
+    set((s) => ({ flights: [...s.flights, { id: ++toastId, src, from: { x: r.x, y: r.y, w: r.width, h: r.height } }] })),
+  landed: (id) => set((s) => ({ flights: s.flights.filter((f) => f.id !== id) })),
   openCart: () => set({ cartOpen: true, menuOpen: false }),
   closeCart: () => set({ cartOpen: false }),
   setMenu: (menuOpen) => set({ menuOpen }),

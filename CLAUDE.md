@@ -2,6 +2,8 @@
 
 E-commerce de roupas (pt-BR, R$). Dupla: Davi (`davi_dev`) e Agnes (`agnes_dev`). `master` só recebe merge via PR.
 
+**Idioma:** sempre responda em português — inclusive resumos, perguntas, planos de tarefa e mensagens de commit.
+
 ## Antes de qualquer tarefa
 1. Leia `vault/00 - Início.md` — é o mapa do projeto (Obsidian).
 2. O briefing completo do frontend está em `vault/01 - Projeto/Prompt mestre.md`.

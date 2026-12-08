@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
     loader: "custom",
     loaderFile: "./src/lib/image-loader.ts",
   },
+  // A API (backend/) atende em /api no mesmo domínio: cookie de sessão sem CORS.
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${process.env.API_URL ?? "http://127.0.0.1:4000"}/api/:path*` }];
+  },
   turbopack: {
     rules: {
       "*.css": {

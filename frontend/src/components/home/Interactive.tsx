@@ -1,8 +1,9 @@
 "use client";
 
 import { Check } from "lucide-react";
-import Image from "next/image";
 import { useState, type FormEvent } from "react";
+import { api } from "@/lib/api";
+import { isEmail } from "@/lib/validators";
 import { ProductRail } from "@/components/product/ProductRail";
 import { btn } from "@/components/ui/bits";
 import { editorial } from "@/data/categories";
@@ -64,16 +65,26 @@ export function FlashSale() {
   );
 }
 
+/** Inscrição na lista (API /newsletter). */
 function useEmailForm(onDone: () => void) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
-  const submit = (e: FormEvent) => {
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!/^\S+@\S+\.\S+$/.test(email)) return setError("Digite um e-mail válido.");
+    if (!isEmail(email)) return setError("Digite um e-mail válido.");
     setError("");
-    onDone();
+    setBusy(true);
+    try {
+      await api("/newsletter", { body: { email } });
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível inscrever.");
+    } finally {
+      setBusy(false);
+    }
   };
-  return { email, setEmail, error, submit };
+  return { email, setEmail, error, submit, busy };
 }
 
 export function DropTeaser() {
@@ -115,15 +126,30 @@ export function DropTeaser() {
                 aria-describedby="drop-err"
                 className="h-12 flex-1 rounded-full border border-line bg-white px-5 outline-none focus:border-ink"
               />
-              <button className={btn.primary}>Avise-me</button>
+              <button className={btn.primary} disabled={f.busy}>{f.busy ? "Enviando…" : "Avise-me"}</button>
             </form>
           )}
           <p id="drop-err" className="mt-2 text-sm text-sale" aria-live="polite">
             {f.error}
           </p>
         </div>
-        <div className="relative min-h-80 lg:min-h-full">
-          <Image src={editorial.drop.image} alt="" fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover grayscale mix-blend-multiply" />
+        {/* Silhueta "em breve": a camiseta vira o xadrez de transparente (referência "Something's coming"). */}
+        <div className="relative grid min-h-80 place-items-center p-10 lg:min-h-full">
+          <div
+            aria-hidden
+            className="aspect-[293/442] w-[min(70%,22rem)] animate-float"
+            style={{
+              maskImage: "url(/products/tee-off-white.webp)",
+              WebkitMaskImage: "url(/products/tee-off-white.webp)",
+              maskSize: "contain",
+              WebkitMaskSize: "contain",
+              maskRepeat: "no-repeat",
+              WebkitMaskRepeat: "no-repeat",
+              backgroundImage: "repeating-conic-gradient(var(--color-white) 0 25%, var(--color-line) 0 50%)",
+              backgroundSize: "22px 22px",
+            }}
+          />
+          <span aria-hidden className="absolute bottom-10 h-5 w-[40%] rounded-[50%] bg-ink/20 blur-md" />
         </div>
       </div>
     </section>
@@ -167,7 +193,7 @@ export function Newsletter() {
                 aria-describedby="nl-err nl-legal"
                 className="h-12 flex-1 rounded-full border border-line bg-white px-5 outline-none focus:border-ink"
               />
-              <button className={btn.primary}>Quero o cupom</button>
+              <button className={btn.primary} disabled={f.busy}>{f.busy ? "Enviando…" : "Quero o cupom"}</button>
             </div>
             <p id="nl-err" className="mt-2 text-sm text-sale" aria-live="polite">
               {f.error}

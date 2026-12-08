@@ -1,19 +1,28 @@
-export type CategorySlug =
+/** Departamento principal do produto (breadcrumb e filtros). */
+export type CategorySlug = "masculino" | "feminino" | "unissex" | "esportivo" | "calcados" | "acessorios";
+export type Gender = "masculino" | "feminino" | "unissex";
+
+export type CollectionSlug =
+  | "novidades"
+  | "drop-001"
   | "masculino"
   | "feminino"
   | "esportivo"
-  | "infantil"
   | "calcados"
-  | "acessorios";
+  | "acessorios"
+  | "promocoes";
 
-export type CollectionSlug = CategorySlug | "novidades" | "promocoes";
+/** Peças com recorte próprio que podem ser vestidas no provador. */
+export type GarmentId = "tee" | "hoodie" | "jeans" | "shirt";
 
-/** Camada usada no "Monte seu Look". `dress` ocupa parte de cima + de baixo. */
-export type LookLayer = "top" | "bottom" | "dress" | "outer" | "shoes" | "accessory";
+/** Camada no provador. `top` = parte de cima, `outer` = terceira peça. */
+export type LookLayer = "top" | "outer" | "bottom";
 
 export interface ColorOption {
   name: string;
   hex: string;
+  /** Imagens desta cor (recortes). Sem isso, usa `Product.images`. */
+  images?: string[];
 }
 
 export interface SizeStock {
@@ -27,14 +36,16 @@ export interface Product {
   sku: string;
   name: string;
   category: CategorySlug;
+  gender: Gender;
+  sport?: boolean;
   type: string;
-  layer: LookLayer;
   price: number;
   compareAt?: number;
   colors: ColorOption[];
   sizes: SizeStock[];
-  /** Unsplash ids ("photo-…") ou caminhos em /public. 1ª = frente, 2ª = em uso. */
+  /** Imagens padrão (1ª cor). Recortes em /products ou ids do Unsplash ("photo-…"). */
   images: string[];
+  tryOn?: GarmentId;
   isNew?: boolean;
   exclusive?: boolean;
   rating: number;
@@ -50,7 +61,8 @@ export interface Collection {
   slug: CollectionSlug;
   name: string;
   blurb: string;
-  image: string;
+  /** Imagens da capa (só produto, sem pessoas). */
+  images: string[];
 }
 
 export interface CartItem {
@@ -71,7 +83,13 @@ export interface ShippingOption {
 export interface SavedLook {
   id: string;
   name: string;
-  productIds: string[];
+  items: { productId: string; color: string; size: string }[];
+}
+
+export interface BodyProfile {
+  sex: "feminino" | "masculino";
+  height: number; // cm
+  weight: number; // kg
 }
 
 export interface Review {

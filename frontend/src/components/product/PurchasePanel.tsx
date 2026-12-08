@@ -7,42 +7,45 @@ import { useState } from "react";
 import { QtyStepper } from "@/components/cart/CartLines";
 import { Modal } from "@/components/ui/Modal";
 import { btn, SizeTable, Stars } from "@/components/ui/bits";
-import { collections } from "@/data/categories";
 import type { SizeGuideKind } from "@/data/size-guide";
-import { useShop, useUi } from "@/lib/store";
+import { recommendedSize } from "@/lib/body";
+import { imagesFor, primaryCollection } from "@/lib/catalog";
+import { useShop, useShopHydrated, useUi } from "@/lib/store";
 import type { Product } from "@/lib/types";
 import { FavoriteButton } from "./FavoriteButton";
 import { Price } from "./Price";
 import { ShippingCalculator } from "./ShippingCalculator";
 
 function guideKind(p: Product): SizeGuideKind | null {
-  if (p.sizes[0]?.label === "U") return null;
-  if (p.category === "infantil") return "infantil";
-  if (p.layer === "shoes") return "calcado";
-  return "roupa";
+  const first = p.sizes[0]?.label;
+  if (first === "U") return null;
+  return /^\d+$/.test(first) ? "calcado" : "roupa";
 }
 
-export function PurchasePanel({ p }: { p: Product }) {
+export function PurchasePanel({ p, color, onColor }: { p: Product; color: string; onColor: (c: string) => void }) {
   const router = useRouter();
   const add = useShop((s) => s.addToCart);
-  const openCart = useUi((s) => s.openCart);
+  const hydrated = useShopHydrated();
+  const body = useShop((s) => s.body);
+  const flyToCart = useUi((s) => s.flyToCart);
   const toast = useUi((s) => s.toast);
   const single = p.sizes.length === 1 && p.sizes[0].stock > 0;
-  const [color, setColor] = useState(p.colors[0].name);
   const [size, setSize] = useState<string | null>(single ? p.sizes[0].label : null);
   const [qty, setQty] = useState(1);
   const [error, setError] = useState("");
   const [guideOpen, setGuideOpen] = useState(false);
   const kind = guideKind(p);
-  const cat = collections.find((c) => c.slug === p.category);
+  const cat = primaryCollection(p);
   const chosen = p.sizes.find((s) => s.label === size);
+  const suggestion = kind === "roupa" && hydrated && body ? recommendedSize(body, p.type === "Calças" ? "bottom" : "top") : null;
 
-  const commit = () => {
+  const commit = (from?: HTMLElement | null) => {
     if (!size) {
       setError("Escolha um tamanho para continuar.");
       return false;
     }
     add(p.id, color, size, qty);
+    if (from) flyToCart(imagesFor(p, color)[0], from.getBoundingClientRect());
     return true;
   };
 
@@ -74,7 +77,7 @@ export function PurchasePanel({ p }: { p: Product }) {
         <div className="flex flex-wrap gap-2">
           {p.colors.map((c) => (
             <label key={c.name} className="cursor-pointer">
-              <input type="radio" name="cor" value={c.name} checked={color === c.name} onChange={() => setColor(c.name)} className="peer sr-only" />
+              <input type="radio" name="cor" value={c.name} checked={color === c.name} onChange={() => onColor(c.name)} className="peer sr-only" />
               <span
                 title={c.name}
                 className="block size-10 rounded-full border border-ink/15 ring-offset-2 transition-shadow peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline-2 peer-focus-visible:outline-ink"
@@ -112,8 +115,9 @@ export function PurchasePanel({ p }: { p: Product }) {
                 }}
                 className="peer sr-only"
               />
-              <span className="grid h-12 min-w-12 place-items-center rounded-full border border-line bg-white px-3 font-mono text-sm transition-colors hover:border-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-disabled:bg-transparent peer-disabled:text-ink-soft/60 peer-disabled:line-through peer-disabled:hover:border-line peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
+              <span className="relative grid h-12 min-w-12 place-items-center rounded-full border border-line bg-white px-3 font-mono text-sm transition-colors hover:border-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-disabled:bg-transparent peer-disabled:text-ink-soft/60 peer-disabled:line-through peer-disabled:hover:border-line peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
                 {s.label}
+                {suggestion === s.label ? <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-white bg-ok" aria-label="sugerido para você" /> : null}
               </span>
             </label>
           ))}
@@ -121,16 +125,47 @@ export function PurchasePanel({ p }: { p: Product }) {
         <p className="mt-2 min-h-5 text-sm" aria-live="polite">
           {error ? <span className="text-sale">{error}</span> : chosen && chosen.stock <= 2 ? <span className="text-sale">Restam só {chosen.stock} unidades neste tamanho</span> : null}
         </p>
+        {kind === "roupa" ? (
+          suggestion ? (
+            <p className="flex flex-wrap items-center gap-x-2 rounded-2xl bg-white p-3 text-sm">
+              <span className="size-2 rounded-full bg-ok" aria-hidden />
+              Sugerido para você: <strong className="font-mono">{suggestion}</strong>
+              <span className="text-ink-soft">
+                ({body!.height} cm · {body!.weight} kg)
+              </span>
+              <Link href="/monte-seu-look" className="ml-auto underline underline-offset-4">
+                Ajustar
+              </Link>
+            </p>
+          ) : (
+            <Link href="/monte-seu-look" className="flex items-center justify-between rounded-2xl bg-white p-3 text-sm hover:bg-studio">
+              <span>
+                Não sabe seu tamanho? <strong>Descubra no provador virtual</strong>
+              </span>
+              <Ruler aria-hidden className="size-4" />
+            </Link>
+          )
+        ) : null}
       </fieldset>
+
+      {p.tryOn ? (
+        <Link href="/monte-seu-look" className="group flex items-center gap-4 rounded-2xl bg-ink p-4 text-white on-dark">
+          <span className="grid size-10 place-items-center rounded-full bg-white/10 font-mono text-xs">3D</span>
+          <span className="flex-1 text-sm">
+            <strong className="block">Prove no manequim 3D</strong>
+            <span className="text-white/70">Veja essa peça no seu corpo, em todas as cores</span>
+          </span>
+          <span aria-hidden className="transition-transform group-hover:translate-x-1">→</span>
+        </Link>
+      ) : null}
 
       <div className="flex items-center gap-3">
         <QtyStepper value={qty} onChange={(v) => setQty(Math.max(1, Math.min(10, v)))} label={p.name} />
         <button
           type="button"
-          onClick={() => {
-            if (!commit()) return;
-            toast({ title: "Adicionado à sacola", description: `${p.name} · ${color} · ${size}` });
-            openCart();
+          onClick={(e) => {
+            if (!commit(e.currentTarget)) return;
+            toast({ title: "Adicionado à sacola", description: `${p.name} · ${color} · ${size}`, href: "/carrinho", hrefLabel: "Ver sacola" });
           }}
           className={`${btn.primary} flex-1`}
         >

@@ -29,3 +29,12 @@ next-env.d.ts
 vault/.obsidian/workspace.json
 vault/.obsidian/workspace-mobile.json
 vault/.trash/
+
+# backend
+backend/data/
+
+# caminhos desta máquina (Claude Code preview)
+.claude/launch.json
+
+# recortes intermediários (gerados por tools/garments)
+tools/garments/out/

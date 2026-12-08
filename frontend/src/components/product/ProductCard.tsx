@@ -1,19 +1,25 @@
 "use client";
 
+import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { discountPct } from "@/lib/catalog";
+import { useState } from "react";
+import { discountPct, imagesFor } from "@/lib/catalog";
 import { useShop, useUi } from "@/lib/store";
 import type { Product } from "@/lib/types";
 import { FavoriteButton } from "./FavoriteButton";
 import { Price } from "./Price";
 
+export const isCutout = (src: string) => src.startsWith("/");
+
 export function Badges({ p }: { p: Product }) {
-  const lowStock = p.sizes.some((s) => s.stock > 0 && s.stock <= 2) && p.sizes.filter((s) => s.stock > 0).length <= 2;
+  const available = p.sizes.filter((s) => s.stock > 0);
+  const lowStock = available.length <= 2 && available.some((s) => s.stock <= 2);
   const items: { label: string; cls: string }[] = [];
   if (p.isNew) items.push({ label: "Novo", cls: "bg-ink text-white" });
   if (p.compareAt) items.push({ label: `-${discountPct(p)}%`, cls: "bg-sale text-white" });
-  if (p.exclusive) items.push({ label: "Exclusivo", cls: "bg-white text-ink" });
+  if (p.tryOn) items.push({ label: "Provador 3D", cls: "bg-white text-ink" });
+  else if (p.exclusive) items.push({ label: "Exclusivo", cls: "bg-white text-ink" });
   if (lowStock) items.push({ label: "Últimas unidades", cls: "bg-white text-sale" });
   if (!items.length) return null;
   return (
@@ -27,15 +33,14 @@ export function Badges({ p }: { p: Product }) {
   );
 }
 
-/** Tamanhos no hover (desktop): adiciona direto à sacola. */
-function QuickAdd({ p }: { p: Product }) {
+/** Tamanhos no hover (desktop): adiciona direto à sacola, com a imagem voando até ela. */
+function QuickAdd({ p, color }: { p: Product; color: string }) {
   const add = useShop((s) => s.addToCart);
-  const openCart = useUi((s) => s.openCart);
+  const fly = useUi((s) => s.flyToCart);
   const toast = useUi((s) => s.toast);
-  const available = p.sizes.filter((s) => s.stock > 0);
-  if (!available.length) return null;
+  if (!p.sizes.some((s) => s.stock > 0)) return null;
   return (
-    <div className="absolute inset-x-3 bottom-3 z-10 hidden translate-y-2 rounded-2xl bg-white/95 p-2 opacity-0 shadow-lg backdrop-blur transition-[opacity,transform] duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 lg:block">
+    <div className="absolute inset-x-3 bottom-3 z-10 hidden translate-y-3 rounded-2xl bg-white/95 p-2 opacity-0 shadow-lg backdrop-blur transition-[opacity,transform] duration-300 ease-soft group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 lg:block">
       <p className="mb-1.5 px-1 text-[11px] text-ink-soft">Adicionar tamanho</p>
       <div className="flex flex-wrap gap-1">
         {p.sizes.map((s) => (
@@ -43,12 +48,12 @@ function QuickAdd({ p }: { p: Product }) {
             key={s.label}
             type="button"
             disabled={!s.stock}
-            onClick={() => {
-              add(p.id, p.colors[0].name, s.label);
-              toast({ title: "Adicionado à sacola", description: `${p.name} · ${s.label}` });
-              openCart();
+            onClick={(e) => {
+              add(p.id, color, s.label);
+              fly(imagesFor(p, color)[0], e.currentTarget.getBoundingClientRect());
+              toast({ title: "Adicionado à sacola", description: `${p.name} · ${color} · ${s.label}`, href: "/carrinho", hrefLabel: "Ver sacola" });
             }}
-            className="h-8 min-w-8 rounded-full border border-line px-2 font-mono text-xs transition-colors hover:border-ink hover:bg-ink hover:text-white disabled:line-through disabled:hover:bg-transparent disabled:hover:text-ink"
+            className="h-8 min-w-8 rounded-full border border-line px-2 font-mono text-xs transition-colors hover:border-ink hover:bg-ink hover:text-white disabled:line-through disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink"
             aria-label={`Adicionar ${p.name} tamanho ${s.label}`}
           >
             {s.label}
@@ -59,34 +64,60 @@ function QuickAdd({ p }: { p: Product }) {
   );
 }
 
-export function ProductCard({ p, sizes = "(min-width:1280px) 22vw, (min-width:768px) 31vw, 48vw", preload = false }: { p: Product; sizes?: string; preload?: boolean }) {
-  const href = `/produto/${p.slug}`;
-  const hasAlt = p.images.length > 1;
+function Shot({ src, alt, sizes, preload, className = "" }: { src: string; alt: string; sizes: string; preload?: boolean; className?: string }) {
   return (
-    <article className="group relative">
-      <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-studio">
-        <Link href={href} className="absolute inset-0" aria-label={p.name}>
-          <Image
-            src={p.images[0]}
-            alt={p.name}
-            fill
-            sizes={sizes}
-            preload={preload}
-            className={`object-cover mix-blend-multiply transition-[opacity,transform] duration-500 ease-soft group-hover:scale-[1.03] ${hasAlt ? "group-hover:opacity-0" : ""}`}
-          />
-          {hasAlt ? (
-            <Image src={p.images[1]} alt="" fill sizes={sizes} className="object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-          ) : null}
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      sizes={sizes}
+      preload={preload}
+      className={`${isCutout(src) ? "object-contain p-[9%] drop-shadow-[0_22px_18px_rgb(0_0_0/0.16)]" : "object-cover mix-blend-multiply"} transition-[opacity,transform] duration-500 ease-soft ${className}`}
+    />
+  );
+}
+
+export function ProductCard({ p, sizes = "(min-width:1280px) 22vw, (min-width:768px) 31vw, 48vw", preload = false, index = 0 }: { p: Product; sizes?: string; preload?: boolean; index?: number }) {
+  const href = `/produto/${p.slug}`;
+  const [color, setColor] = useState(p.colors[0].name);
+  const main = imagesFor(p, color)[0];
+  // Hover: 2ª foto do produto ou a próxima cor.
+  const alt = p.images[1] ?? (p.colors.length > 1 ? imagesFor(p, p.colors[(p.colors.findIndex((c) => c.name === color) + 1) % p.colors.length].name)[0] : undefined);
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "0px 0px -40px 0px" }}
+      transition={{ duration: 0.55, ease: [0.2, 0.7, 0.2, 1], delay: Math.min(index, 8) * 0.05 }}
+      className="group relative"
+    >
+      <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-gradient-to-b from-studio to-studio-deep">
+        <Link href={`${href}${color !== p.colors[0].name ? `?cor=${encodeURIComponent(color)}` : ""}`} className="absolute inset-0" aria-label={p.name}>
+          <Shot src={main} alt={p.name} sizes={sizes} preload={preload} className={`group-hover:scale-[1.04] ${alt ? "group-hover:opacity-0" : ""}`} />
+          {alt ? <Shot src={alt} alt="" sizes={sizes} className="scale-[0.98] opacity-0 group-hover:scale-100 group-hover:opacity-100" /> : null}
         </Link>
         <Badges p={p} />
         <FavoriteButton productId={p.id} name={p.name} className="absolute right-3 top-3 z-10" />
-        <QuickAdd p={p} />
+        <QuickAdd p={p} color={color} />
       </div>
       <div className="mt-3 space-y-1.5 px-0.5">
         {p.colors.length > 1 ? (
-          <ul className="flex gap-1.5" aria-label={`${p.colors.length} cores`}>
+          <ul className="flex flex-wrap gap-1.5" aria-label={`${p.colors.length} cores`}>
             {p.colors.map((c) => (
-              <li key={c.name} title={c.name} className="size-3 rounded-full border border-ink/20" style={{ background: c.hex }} />
+              <li key={c.name}>
+                <button
+                  type="button"
+                  title={c.name}
+                  aria-label={`Ver ${p.name} na cor ${c.name}`}
+                  aria-pressed={color === c.name}
+                  onMouseEnter={() => setColor(c.name)}
+                  onFocus={() => setColor(c.name)}
+                  onClick={() => setColor(c.name)}
+                  className={`block size-4 rounded-full border border-ink/20 ring-offset-1 transition-shadow ${color === c.name ? "ring-1 ring-ink" : ""}`}
+                  style={{ background: c.hex }}
+                />
+              </li>
             ))}
           </ul>
         ) : null}
@@ -97,6 +128,6 @@ export function ProductCard({ p, sizes = "(min-width:1280px) 22vw, (min-width:76
         </h3>
         <Price price={p.price} compareAt={p.compareAt} />
       </div>
-    </article>
+    </motion.article>
   );
 }

@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Gallery } from "@/components/product/Gallery";
 import { ProductRail } from "@/components/product/ProductRail";
-import { PurchasePanel } from "@/components/product/PurchasePanel";
+import { ProductView } from "@/components/product/ProductView";
 import { RecentlyViewed, TrackView } from "@/components/product/Recent";
 import { Breadcrumbs, Stars } from "@/components/ui/bits";
-import { collections } from "@/data/categories";
 import { getReviews, ratingBreakdown } from "@/data/reviews";
 import { site } from "@/data/site";
-import { getAllProducts, getCompleteTheLook, getProductBySlug } from "@/lib/catalog";
+import { getAllProducts, getCompleteTheLook, getProductBySlug, primaryCollection } from "@/lib/catalog";
 import { absoluteImage } from "@/lib/image-url";
 
 export function generateStaticParams() {
@@ -39,7 +37,7 @@ async function ProductContent({ params }: Pick<PageProps<"/produto/[slug]">, "pa
   const { slug } = await params;
   const p = getProductBySlug(slug);
   if (!p) notFound();
-  const cat = collections.find((c) => c.slug === p.category);
+  const cat = primaryCollection(p);
   const reviews = getReviews(p);
   const breakdown = ratingBreakdown(p);
 
@@ -73,16 +71,7 @@ async function ProductContent({ params }: Pick<PageProps<"/produto/[slug]">, "pa
             { label: p.name },
           ]}
         />
-        <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-7">
-            <Gallery p={p} />
-          </div>
-          <div className="lg:col-span-5">
-            <div className="lg:sticky lg:top-36">
-              <PurchasePanel p={p} />
-            </div>
-          </div>
-        </div>
+        <ProductView p={p} />
       </div>
 
       <div className="mt-24 flex flex-col gap-24">

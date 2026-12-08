@@ -7,7 +7,8 @@
     "garments": "node garments/build.mjs",
     "bodies": "blender -b --factory-startup -P blender/make_bodies.py -- --out ../frontend/public/models --data ../frontend/src/data/bodies.json",
     "fitting": "blender -b --factory-startup -P blender/make_fitting.py -- --out ../frontend/public/models --data ../frontend/src/data/bodies.json",
-    "fitting:tex": "node garments/atlas.mjs"
+    "fitting:tex": "node garments/atlas.mjs",
+    "fitting:bag": "blender -b --factory-startup -P blender/make_bag.py -- --out ../frontend/public/models/bag.glb"
   },
   "devDependencies": {
     "sharp": "^0.35.6"

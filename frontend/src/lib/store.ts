@@ -143,8 +143,11 @@ export interface Toast {
   description?: string;
   href?: string;
   hrefLabel?: string;
+  /** Aviso de "adicionado à sacola": mostra a sacola 3D e a peça caindo dentro dela. */
+  bag?: { src: string };
 }
 
+/** Peça que se destacou da página e está voando até a sacola do aviso (mesmo id do aviso). */
 export interface Fly {
   id: number;
   src: string;
@@ -155,34 +158,52 @@ interface UiState {
   cartOpen: boolean;
   menuOpen: boolean;
   toasts: Toast[];
-  /** Imagem "voando" até a sacola ao adicionar um produto. */
   flights: Fly[];
+  /** Avisos cuja peça acabou de chegar na boca da sacola (dispara a queda e o "pulo" da sacola). */
+  drops: number[];
   openCart: () => void;
   closeCart: () => void;
   setMenu: (open: boolean) => void;
   toast: (t: Omit<Toast, "id">) => void;
   dismiss: (id: number) => void;
-  flyToCart: (src: string, rect: DOMRect) => void;
+  /** Adicionou à sacola: aviso com a sacola 3D + a peça voando de `from` (a foto na página) até ela. */
+  addedToBag: (t: { title: string; description?: string; src: string; from?: Element | DOMRect | null }) => void;
   landed: (id: number) => void;
 }
 
 let toastId = 0;
+const TOAST_MS = 3800;
+const BAG_TOAST_MS = 4600;
 
-export const useUi = create<UiState>()((set) => ({
+export const useUi = create<UiState>()((set, get) => ({
   cartOpen: false,
   menuOpen: false,
   toasts: [],
   flights: [],
-  flyToCart: (src, r) =>
-    set((s) => ({ flights: [...s.flights, { id: ++toastId, src, from: { x: r.x, y: r.y, w: r.width, h: r.height } }] })),
-  landed: (id) => set((s) => ({ flights: s.flights.filter((f) => f.id !== id) })),
+  drops: [],
+  addedToBag: ({ title, description, src, from }) => {
+    const id = ++toastId;
+    const r = from instanceof Element ? from.getBoundingClientRect() : from;
+    const visible = r && r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
+    set((s) => ({
+      toasts: [...s.toasts.slice(-2), { id, title, description, href: "/carrinho", hrefLabel: "Ver sacola", bag: { src } }],
+      flights: visible ? [...s.flights, { id, src, from: { x: r.x, y: r.y, w: r.width, h: r.height } }] : s.flights,
+    }));
+    // Sem foto na tela (ex.: look inteiro), a sacola só "recebe" a peça.
+    if (!visible) setTimeout(() => get().landed(id), 450);
+    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })), BAG_TOAST_MS);
+  },
+  landed: (id) => {
+    set((s) => ({ flights: s.flights.filter((f) => f.id !== id), drops: [...s.drops, id] }));
+    setTimeout(() => set((s) => ({ drops: s.drops.filter((d) => d !== id) })), 1400);
+  },
   openCart: () => set({ cartOpen: true, menuOpen: false }),
   closeCart: () => set({ cartOpen: false }),
   setMenu: (menuOpen) => set({ menuOpen }),
   toast: (t) => {
     const id = ++toastId;
     set((s) => ({ toasts: [...s.toasts.slice(-2), { ...t, id }] }));
-    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })), 3800);
+    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })), TOAST_MS);
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })),
 }));

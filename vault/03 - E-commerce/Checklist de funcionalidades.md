@@ -29,10 +29,10 @@ Legenda: ✅ pronto · 🟡 funciona, mas com parte simulada · ⬜ falta
 - ✅ IMC, silhueta e medidas estimadas · ✅ Tamanho sugerido e caimento por tamanho
 - ✅ 4 peças × 3–5 cores · ✅ Camadas (calça, camiseta/camisa, moletom)
 - ✅ Medidas no manequim · ✅ Baixar imagem do look · ✅ Salvar look · ✅ Levar o look
-- ⬜ Mais peças no provador (calçados/acessórios) · ✅ Roupas modeladas em 3D (camiseta, camisa, moletom, calça) com simulação de tecido e estampa da foto
+- ⬜ Mais peças no provador (calçados/acessórios) · ✅ Roupas modeladas como moldes 3D (camiseta, camisa, moletom, calça): caimento reto, estampa recortada da foto, relevo de tecido e morphs presos ao corpo
 
 ## Compra
-- ✅ Sacola (gaveta + página) · ✅ Miniatura voando até a sacola · ✅ Cupons
+- ✅ Sacola (gaveta + página) · ✅ Peça se destaca da página e cai numa sacola 3D (Blender) com o logo no aviso (≤3 s) · ✅ Cupons
 - ✅ CEP preenche o endereço (ViaCEP) · ✅ CPF e cartão (Luhn) validados
 - ✅ Pedido criado na API com preço/estoque conferidos no servidor
 - 🟡 PIX (BR Code válido, chave de exemplo) · 🟡 Boleto (exemplo) · 🟡 Cartão (aprovação simulada)

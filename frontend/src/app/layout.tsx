@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, JetBrains_Mono } from "next/font/google";
 import { CartDrawer } from "@/components/cart/CartDrawer";
-import { FlyToCart } from "@/components/cart/FlyToCart";
+import { FlyToBag } from "@/components/cart/FlyToBag";
 import { AccountSync } from "@/components/layout/AccountSync";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { Footer } from "@/components/layout/Footer";
@@ -42,7 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </main>
           <Footer />
           <CartDrawer />
-          <FlyToCart />
+          <FlyToBag />
           <MobileBottomNav />
           <Toaster />
         </MotionProvider>

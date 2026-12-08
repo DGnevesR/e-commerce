@@ -76,6 +76,7 @@ export function Gallery({ p, images }: { p: Product; images: string[] }) {
               key={`${v.src}-${i}`}
               onPointerMove={onMove}
               onPointerLeave={() => setLens(null)}
+              data-product-media={i === active ? "" : undefined}
               className="relative aspect-[3/4] w-full shrink-0 cursor-zoom-in snap-start lg:aspect-auto lg:h-[min(calc(100vh-11rem),680px)] overflow-hidden bg-gradient-to-b from-studio to-studio-deep"
             >
               <AnimatePresence mode="popLayout" initial={false}>

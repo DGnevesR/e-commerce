@@ -37,8 +37,7 @@ export function Badges({ p }: { p: Product }) {
 /** Tamanhos no hover (desktop): adiciona direto à sacola, com a imagem voando até ela. */
 function QuickAdd({ p, color }: { p: Product; color: string }) {
   const add = useShop((s) => s.addToCart);
-  const fly = useUi((s) => s.flyToCart);
-  const toast = useUi((s) => s.toast);
+  const addedToBag = useUi((s) => s.addedToBag);
   if (!p.sizes.some((s) => s.stock > 0)) return null;
   return (
     <div className="absolute inset-x-3 bottom-3 z-10 hidden translate-y-3 rounded-2xl bg-white/95 p-2 opacity-0 shadow-lg backdrop-blur transition-[opacity,transform] duration-300 ease-soft group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 lg:block">
@@ -51,8 +50,12 @@ function QuickAdd({ p, color }: { p: Product; color: string }) {
             disabled={!s.stock}
             onClick={(e) => {
               add(p.id, color, s.label);
-              fly(imagesFor(p, color)[0], e.currentTarget.getBoundingClientRect());
-              toast({ title: "Adicionado à sacola", description: `${p.name} · ${color} · ${s.label}`, href: "/carrinho", hrefLabel: "Ver sacola" });
+              addedToBag({
+                title: "Adicionado à sacola",
+                description: `${p.name} · ${color} · ${s.label}`,
+                src: imagesFor(p, color)[0],
+                from: e.currentTarget.closest("[data-product-media]"),
+              });
             }}
             className="press h-8 min-w-8 rounded-full border border-line px-2 font-mono text-xs hover:border-ink hover:bg-ink hover:text-white disabled:line-through disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink"
             aria-label={`Adicionar ${p.name} tamanho ${s.label}`}
@@ -93,7 +96,7 @@ export function ProductCard({ p, sizes = "(min-width:1280px) 22vw, (min-width:76
       transition={{ ...spring.ui, delay: Math.min(index, 8) * 0.04 }}
       className="group relative"
     >
-      <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-gradient-to-b from-studio to-studio-deep">
+      <div data-product-media className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-gradient-to-b from-studio to-studio-deep">
         <Link href={`${href}${color !== p.colors[0].name ? `?cor=${encodeURIComponent(color)}` : ""}`} className="absolute inset-0" aria-label={p.name}>
           <Shot src={main} alt={p.name} sizes={sizes} preload={preload} className={`group-hover:scale-[1.04] ${alt ? "group-hover:opacity-0" : ""}`} />
           {alt ? <Shot src={alt} alt="" sizes={sizes} className="scale-[0.98] opacity-0 group-hover:scale-100 group-hover:opacity-100" /> : null}

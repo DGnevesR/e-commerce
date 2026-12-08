@@ -24,13 +24,22 @@ function guideKind(p: Product): SizeGuideKind | null {
   return /^\d+$/.test(first) ? "calcado" : "roupa";
 }
 
+/** A peça se solta da foto principal da galeria; se ela não estiver na tela (celular), sai do botão. */
+function liftFrom(button: HTMLElement | null) {
+  const media = document.querySelector("[data-product-media]");
+  const r = media?.getBoundingClientRect();
+  if (media && r && r.bottom > 120 && r.top < window.innerHeight - 120) return media;
+  if (!button) return null;
+  const b = button.getBoundingClientRect();
+  return new DOMRect(b.x + b.width / 2 - 48, b.y - 72, 96, 120);
+}
+
 export function PurchasePanel({ p, color, onColor }: { p: Product; color: string; onColor: (c: string) => void }) {
   const router = useRouter();
   const add = useShop((s) => s.addToCart);
   const hydrated = useShopHydrated();
   const body = useShop((s) => s.body);
-  const flyToCart = useUi((s) => s.flyToCart);
-  const toast = useUi((s) => s.toast);
+  const addedToBag = useUi((s) => s.addedToBag);
   const single = p.sizes.length === 1 && p.sizes[0].stock > 0;
   const [size, setSize] = useState<string | null>(single ? p.sizes[0].label : null);
   const [qty, setQty] = useState(1);
@@ -47,7 +56,13 @@ export function PurchasePanel({ p, color, onColor }: { p: Product; color: string
       return false;
     }
     add(p.id, color, size, qty);
-    if (from) flyToCart(imagesFor(p, color)[0], from.getBoundingClientRect());
+    if (from !== undefined)
+      addedToBag({
+        title: "Adicionado à sacola",
+        description: `${p.name} · ${color} · ${size}`,
+        src: imagesFor(p, color)[0],
+        from: liftFrom(from),
+      });
     return true;
   };
 
@@ -168,8 +183,7 @@ export function PurchasePanel({ p, color, onColor }: { p: Product; color: string
         <button
           type="button"
           onClick={(e) => {
-            if (!commit(e.currentTarget)) return;
-            toast({ title: "Adicionado à sacola", description: `${p.name} · ${color} · ${size}`, href: "/carrinho", hrefLabel: "Ver sacola" });
+            commit(e.currentTarget);
           }}
           className={`${btn.primary} flex-1`}
         >

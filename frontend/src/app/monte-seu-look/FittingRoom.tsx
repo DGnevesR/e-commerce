@@ -48,6 +48,7 @@ export function FittingRoom() {
   const removeLook = useShop((s) => s.removeLook);
   const openCart = useUi((s) => s.openCart);
   const toast = useUi((s) => s.toast);
+  const addedToBag = useUi((s) => s.addedToBag);
   const stage = useRef<StageHandle>(null);
   const [look, setLook] = useState(initialLook);
   const [measures, setMeasures] = useState(false);
@@ -84,8 +85,13 @@ export function FittingRoom() {
 
   const buyAll = () => {
     items.forEach((i) => add(i.p.id, i.w.color, i.size));
-    toast({ title: `${items.length} ${items.length === 1 ? "peça" : "peças"} na sacola`, description: `Look completo por ${brl(total)}` });
-    openCart();
+    addedToBag({
+      title: `${items.length} ${items.length === 1 ? "peça" : "peças"} na sacola`,
+      description: `Look completo por ${brl(total)}`,
+      src: worn[0].image,
+    });
+    // Abre a sacola depois que a peça cai nela.
+    setTimeout(openCart, 1500);
   };
 
   const download = () => {

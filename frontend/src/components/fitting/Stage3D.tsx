@@ -57,9 +57,18 @@ const garmentModel = (id: GarmentId, sex: BodyProfile["sex"]) => `/models/garmen
 /** Textura da cor: /products/tee-off-white.webp → /models/garments/tex/tee-off-white.webp */
 const garmentTexture = (image: string) => image.replace(/^\/products\//, "/models/garments/tex/");
 
+/** Tecido de cada peça: relevo (mapa de normais ladrilhável, na UV métrica) e brilho. */
+const FABRIC: Record<GarmentId, { map: string; tile: number; sheen: number; roughness: number }> = {
+  tee: { map: "jersey", tile: 0.06, sheen: 0.5, roughness: 0.92 },
+  shirt: { map: "linen", tile: 0.07, sheen: 0.25, roughness: 0.95 },
+  hoodie: { map: "fleece", tile: 0.09, sheen: 0.7, roughness: 0.97 },
+  jeans: { map: "denim", tile: 0.05, sheen: 0.2, roughness: 0.85 },
+};
+
 function Garment({ item, sex, live, order }: { item: WornGarment; sex: BodyProfile["sex"]; live: React.RefObject<Live>; order: number }) {
   const { scene } = useGLTF(garmentModel(item.garment, sex), false);
-  const loaded = useTexture(garmentTexture(item.image));
+  const fabric = FABRIC[item.garment];
+  const [loaded, loadedNormal] = useTexture([garmentTexture(item.image), `/models/garments/tex/fabric-${fabric.map}.webp`]);
   const tex = useMemo(() => {
     const t = loaded.clone();
     t.colorSpace = THREE.SRGBColorSpace;
@@ -68,17 +77,31 @@ function Garment({ item, sex, live, order }: { item: WornGarment; sex: BodyProfi
     t.needsUpdate = true;
     return t;
   }, [loaded]);
+  const normal = useMemo(() => {
+    const t = loadedNormal.clone();
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.setScalar(1 / fabric.tile); // UV "Fabric" está em metros
+    t.channel = 1;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  }, [loadedNormal, fabric.tile]);
   const mesh = useMemo(() => {
     let src: THREE.Mesh | undefined;
     scene.traverse((o) => {
       if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh;
     });
     const m = src!.clone();
-    m.material = new THREE.MeshStandardMaterial({
+    m.material = new THREE.MeshPhysicalMaterial({
       map: tex,
-      roughness: 0.88,
+      normalMap: normal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: fabric.roughness,
       metalness: 0,
-      side: THREE.DoubleSide,
+      sheen: fabric.sheen,
+      sheenRoughness: 0.8,
+      sheenColor: new THREE.Color("#ffffff"),
+      side: THREE.FrontSide,
       transparent: true,
       opacity: 0,
       // Camadas de fora ganham prioridade de profundidade onde encostam na de dentro.
@@ -87,8 +110,16 @@ function Garment({ item, sex, live, order }: { item: WornGarment; sex: BodyProfi
       polygonOffsetUnits: -order * 2,
     });
     m.castShadow = true;
+    // Avesso (gola, barra, punho por dentro): mesma malha, só as faces de trás, em tom mais escuro.
+    const inner = new THREE.Mesh(
+      m.geometry,
+      new THREE.MeshStandardMaterial({ map: tex, color: "#8a8a8a", roughness: 1, side: THREE.BackSide, transparent: true, opacity: 0 }),
+    );
+    inner.morphTargetInfluences = m.morphTargetInfluences;
+    inner.morphTargetDictionary = m.morphTargetDictionary;
+    m.add(inner);
     return m;
-  }, [scene, tex, order]);
+  }, [scene, tex, normal, fabric, order]);
   const iSlim = mesh.morphTargetDictionary?.slim ?? 0;
   const iHeavy = mesh.morphTargetDictionary?.heavy ?? 1;
   const ref = useRef<THREE.Mesh>(null);
@@ -108,12 +139,14 @@ function Garment({ item, sex, live, order }: { item: WornGarment; sex: BodyProfi
     m.scale.set(wide, 1, wide);
     appear.current = THREE.MathUtils.damp(appear.current, 1, 6, dt);
     m.position.y = (1 - appear.current) * 0.06;
-    const mat = m.material as THREE.MeshStandardMaterial;
-    mat.opacity = appear.current;
     const opaque = appear.current > 0.995;
-    if (mat.transparent === opaque) {
-      mat.transparent = !opaque;
-      mat.needsUpdate = true;
+    for (const mat of [m.material, (m.children[0] as THREE.Mesh | undefined)?.material] as THREE.Material[]) {
+      if (!mat) continue;
+      mat.opacity = appear.current;
+      if (mat.transparent === opaque) {
+        mat.transparent = !opaque;
+        mat.needsUpdate = true;
+      }
     }
   });
   return <primitive ref={ref} object={mesh} />;

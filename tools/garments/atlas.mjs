@@ -1,14 +1,14 @@
 /**
  * Texturas das roupas 3D do provador.
  *
- * A roupa é um molde 3D (tools/blender/garment_builder.py); a foto só fornece a COR do tecido e a
- * ESTAMPA. Para cada peça e cor sai um atlas 2048² (tex/<peca>-<cor>.webp):
- *   - fundo: o tecido liso, na cor mediana da peça na foto (costas, mangas, forro usam esse tom);
- *   - frente (u 0–0.75): área de 0,9 m × 1,2 m a partir da gola/cós, onde a estampa recortada da foto
- *     é colada em tamanho real, mais detalhes desenhados (zíper, botões).
+ * A roupa é um molde 3D (tools/blender/garment_builder.py) e veste a FOTO da peça: a UV leva cada
+ * ponto ao mesmo lugar da foto, pelas costuras (marcos em garments/photo_map.json). Para cada peça e
+ * cor sai um atlas (tex/<peca>-<cor>.webp) com duas metades do tamanho da foto:
+ *   - esquerda (frente): a foto, com o fundo preenchido pelo tecido (as bordas não puxam fundo);
+ *   - direita (costas): a mesma foto sem a estampa — o tecido liso, repetido em espelho a partir de
+ *     um retalho sem estampa —, mantendo gola, ribana, punhos e cós da foto.
  * E um mapa de relevo por tipo de tecido (tex/fabric-<tipo>.webp, ladrilhável), lido pela UV métrica.
  *
- * As constantes FRONT precisam bater com TILE em garment_builder.py.
  * Uso (na pasta tools/): node garments/atlas.mjs
  */
 import fs from "node:fs";
@@ -16,35 +16,24 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "../..");
 const FRONT_DIR = path.join(ROOT, "frontend");
 const OUT = path.join(FRONT_DIR, "public/models/garments/tex");
 const garments = JSON.parse(fs.readFileSync(path.join(FRONT_DIR, "src/data/garments.json"), "utf8"));
+const MAP = JSON.parse(fs.readFileSync(path.join(HERE, "photo_map.json"), "utf8"));
 fs.mkdirSync(OUT, { recursive: true });
-
-const SIZE = 2048;
-// Frente: x ∈ [−0,45; 0,45] m → u ∈ [0; 0,75]; z (em relação à gola/cós) ∈ [+0,10; −1,10] m → v ∈ [0; 1].
-const FRONT = { x: 0.45, zTop: 0.1, zBot: -1.1, uMax: 0.75 };
-const PX = (FRONT.uMax * SIZE) / (2 * FRONT.x); // px por metro (≈1707)
-const toPx = (x, z) => [((x + FRONT.x) / (2 * FRONT.x)) * FRONT.uMax * SIZE, ((FRONT.zTop - z) / (FRONT.zTop - FRONT.zBot)) * SIZE];
-
-/**
- * Estampa de cada peça: recorte da foto (frações da imagem), largura real (m), posição do canto
- * superior (centro x, topo z em relação à gola/cós) e como separar a tinta do tecido.
- */
-const PRINTS = {
-  tee: [{ crop: [0.2, 0.17, 0.83, 0.6], width: 0.36, x: 0, top: -0.11, key: [38, 95] }],
-  shirt: [{ crop: [0.5, 0.24, 0.71, 0.47], width: 0.085, x: 0.1, top: -0.13, key: [26, 70] }],
-  hoodie: [{ crop: [0.445, 0.105, 0.57, 0.175], width: 0.05, x: -0.065, top: -0.075, key: null }],
-  jeans: [{ crop: [0.19, 0.2, 0.87, 0.57], width: 0.4, x: 0, top: -0.15, key: [36, 90] }],
-};
-
-const FABRIC = { tee: "jersey", shirt: "linen", hoodie: "fleece", jeans: "denim" };
 
 const clamp = (v, a = 0, b = 255) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, x) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
+};
+const interp = (pts, x) => {
+  if (x <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++)
+    if (x <= pts[i][0]) return pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * (x - pts[i - 1][0])) / (pts[i][0] - pts[i - 1][0]);
+  return pts[pts.length - 1][1];
 };
 
 async function load(file) {
@@ -52,117 +41,104 @@ async function load(file) {
   return { data, w: info.width, h: info.height };
 }
 
-function median(values) {
-  values.sort((a, b) => a - b);
-  return values[values.length >> 1] ?? 128;
+/**
+ * Tecido liso: o retalho, sem a sombra de baixa frequência (cada pixel dividido pela média local e
+ * multiplicado pela média geral), repetido em espelho no tamanho da foto.
+ */
+function fabricFill({ data, w, h }, rect) {
+  const [x0, y0] = [Math.round(rect[0] * w), Math.round(rect[1] * h)];
+  const pw = Math.round((rect[2] - rect[0]) * w), ph = Math.round((rect[3] - rect[1]) * h);
+  const lum = new Float64Array((pw + 1) * (ph + 1)); // imagem integral da luminância
+  let total = 0;
+  for (let y = 0; y < ph; y++) {
+    let row = 0;
+    for (let x = 0; x < pw; x++) {
+      const i = ((y0 + y) * w + x0 + x) * 4;
+      const l = 0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2] + 1;
+      row += l;
+      total += l;
+      lum[(y + 1) * (pw + 1) + x + 1] = lum[y * (pw + 1) + x + 1] + row;
+    }
+  }
+  const mean = total / (pw * ph);
+  const r = Math.max(4, Math.round(Math.min(pw, ph) / 8));
+  const patch = Buffer.alloc(pw * ph * 3);
+  for (let y = 0; y < ph; y++)
+    for (let x = 0; x < pw; x++) {
+      const xa = Math.max(0, x - r), xb = Math.min(pw, x + r + 1), ya = Math.max(0, y - r), yb = Math.min(ph, y + r + 1);
+      const s = lum[yb * (pw + 1) + xb] - lum[ya * (pw + 1) + xb] - lum[yb * (pw + 1) + xa] + lum[ya * (pw + 1) + xa];
+      const gain = clamp(mean / (s / ((xb - xa) * (yb - ya))), 0.6, 1.7);
+      const i = ((y0 + y) * w + x0 + x) * 4, o = (y * pw + x) * 3;
+      for (let c = 0; c < 3; c++) patch[o + c] = clamp(Math.round(data[i + c] * gain));
+    }
+  const out = Buffer.alloc(w * h * 3);
+  const fold = (v, n) => {
+    const m = v % (2 * n);
+    return m < n ? m : 2 * n - 1 - m;
+  };
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (fold(y, ph) * pw + fold(x, pw)) * 3, o = (y * w + x) * 3;
+      out[o] = patch[i];
+      out[o + 1] = patch[i + 1];
+      out[o + 2] = patch[i + 2];
+    }
+  return out;
 }
 
-/** Cor do tecido: mediana dos pixels opacos da peça (a estampa é minoria e não puxa a cor). */
-function fabricColor({ data, w, h }) {
-  const ch = [[], [], []];
-  for (let i = 0; i < w * h; i += 2) if (data[i * 4 + 3] > 230) for (let k = 0; k < 3; k++) ch[k].push(data[i * 4 + k]);
-  return ch.map(median);
-}
-
-/** Recorta a estampa: alfa pela distância de cor até o tecido ao redor (mediana da borda do recorte). */
-function extract(img, p) {
-  const { data, w } = img;
-  const [x0, y0, x1, y1] = [Math.round(p.crop[0] * img.w), Math.round(p.crop[1] * img.h), Math.round(p.crop[2] * img.w), Math.round(p.crop[3] * img.h)];
-  const cw = x1 - x0, chh = y1 - y0;
-  const border = [[], [], []];
-  for (let y = y0; y < y1; y++)
-    for (let x = x0; x < x1; x++) {
-      if (y > y0 + 3 && y < y1 - 4 && x > x0 + 3 && x < x1 - 4) continue;
+/** Alfa da foto; na calça, o vão claro entre as pernas (fundo branco da foto) vira transparente. */
+function alphaOf(img, id, m) {
+  const { data, w, h } = img;
+  const a = new Float32Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
-      if (data[i + 3] < 200) continue;
-      for (let k = 0; k < 3; k++) border[k].push(data[i + k]);
-    }
-  const bg = border.map(median);
-  const out = Buffer.alloc(cw * chh * 4);
-  for (let y = 0; y < chh; y++)
-    for (let x = 0; x < cw; x++) {
-      const i = ((y + y0) * w + x + x0) * 4, o = (y * cw + x) * 4;
-      const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
-      let alpha = a / 255;
-      if (p.key) {
-        const d = Math.hypot((r - bg[0]) * 0.8, (g - bg[1]) * 1.1, (b - bg[2]) * 0.7);
-        alpha *= smooth(p.key[0], p.key[1], d);
-      } else {
-        // Etiqueta: retângulo inteiro, com a borda suavizada.
-        const e = Math.min(x, y, cw - 1 - x, chh - 1 - y);
-        alpha *= smooth(0, 2, e);
+      let al = data[i + 3] / 255;
+      if (id === "jeans" && y / h > m.crotch) {
+        const fx = x / w, fy = y / h;
+        const l = interp(m.inner_left, fy) - 0.006, r = interp(m.inner_right, fy) + 0.006;
+        if (fx > l && fx < r) {
+          const mn = Math.min(data[i], data[i + 1], data[i + 2]), mx = Math.max(data[i], data[i + 1], data[i + 2]);
+          if (mn > 150 && mx - mn < 40) al = 0;
+        }
       }
-      out[o] = r;
-      out[o + 1] = g;
-      out[o + 2] = b;
-      out[o + 3] = Math.round(alpha * 255);
+      a[y * w + x] = al;
     }
-  return { buf: out, w: cw, h: chh };
+  return a;
 }
 
-/** Detalhes desenhados (SVG) por peça: zíper do moletom, botões e vista da camisa, pesponto do cós. */
-function details(id, rgb) {
-  const [r, g, b] = rgb;
-  const lum = 0.3 * r + 0.59 * g + 0.11 * b;
-  const shade = (k) => `rgb(${rgb.map((c) => Math.round(clamp(c * k))).join(",")})`;
-  const parts = [];
-  if (id === "hoodie") {
-    const [x, y0] = toPx(0, 0.02);
-    const [, y1] = toPx(0, -0.62);
-    const tw = 0.011 * PX;
-    parts.push(`<rect x="${x - tw / 2}" y="${y0}" width="${tw}" height="${y1 - y0}" fill="#2b2b2b"/>`);
-    for (let y = y0; y < y1; y += 0.0045 * PX)
-      parts.push(`<rect x="${x - tw * 0.38}" y="${y}" width="${tw * 0.76}" height="${0.0022 * PX}" fill="#a8a8a6"/>`);
-    const [, ys] = toPx(0, -0.035);
-    parts.push(`<rect x="${x - 0.007 * PX}" y="${ys}" width="${0.014 * PX}" height="${0.03 * PX}" rx="${0.003 * PX}" fill="#c9c9c6"/>`);
+/** Peso de uma área mantida da foto (borda suavizada). */
+function keepWeight(fx, fy, rects, feather) {
+  let k = 0;
+  for (const [x0, y0, x1, y1] of rects) {
+    const e = Math.min(fx - x0, x1 - fx, fy - y0, y1 - fy);
+    k = Math.max(k, smooth(0, feather, e));
   }
-  if (id === "shirt") {
-    const [x, y0] = toPx(0, -0.15);
-    const [, y1] = toPx(0, -1.0);
-    const pw = 0.03 * PX;
-    parts.push(`<rect x="${x - pw / 2}" y="${y0}" width="${pw}" height="${y1 - y0}" fill="none" stroke="${shade(0.86)}" stroke-width="2"/>`);
-    for (let z = -0.17; z > -0.8; z -= 0.095) {
-      const [bx, by] = toPx(0, z);
-      parts.push(`<circle cx="${bx}" cy="${by}" r="${0.0058 * PX}" fill="${shade(lum > 128 ? 0.78 : 1.35)}"/>`);
-      parts.push(`<circle cx="${bx}" cy="${by}" r="${0.0058 * PX}" fill="none" stroke="${shade(0.6)}" stroke-width="1.5"/>`);
-    }
-  }
-  if (id === "jeans") {
-    // Cós (faixa com pesponto) e braguilha.
-    const [xa, ya] = toPx(-FRONT.x, -0.005);
-    const [xb, yb] = toPx(FRONT.x, -0.045);
-    const stitch = lum > 110 ? shade(0.7) : "#c99a4a";
-    parts.push(`<rect x="${xa}" y="${ya}" width="${xb - xa}" height="${yb - ya}" fill="${shade(0.92)}"/>`);
-    parts.push(`<line x1="${xa}" y1="${yb - 4}" x2="${xb}" y2="${yb - 4}" stroke="${stitch}" stroke-width="2" stroke-dasharray="7 5"/>`);
-    const [fx, fy0] = toPx(0.018, -0.045);
-    const [, fy1] = toPx(0, -0.2);
-    parts.push(`<path d="M ${fx} ${fy0} L ${fx} ${fy1 - 25} Q ${fx} ${fy1} ${fx - 30} ${fy1}" fill="none" stroke="${stitch}" stroke-width="2" stroke-dasharray="7 5"/>`);
-    const [bx, by] = toPx(0, -0.025);
-    parts.push(`<circle cx="${bx}" cy="${by}" r="${0.008 * PX}" fill="#8c8478"/>`);
-  }
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}">${parts.join("")}</svg>`);
+  return k;
 }
 
 for (const [id, g] of Object.entries(garments)) {
+  const m = MAP[id];
   for (const color of g.colors) {
     const img = await load(path.join(FRONT_DIR, "public", color.image));
-    const rgb = fabricColor(img);
-    const layers = [];
-    for (const p of PRINTS[id] ?? []) {
-      const d = extract(img, p);
-      const w = Math.round(p.width * PX);
-      const h = Math.round((w * d.h) / d.w);
-      const [cx, top] = toPx(p.x, p.top);
-      const input = await sharp(d.buf, { raw: { width: d.w, height: d.h, channels: 4 } }).resize(w, h).png().toBuffer();
-      layers.push({ input, left: Math.round(cx - w / 2), top: Math.round(top) });
-    }
-    layers.push({ input: details(id, rgb), left: 0, top: 0 });
+    const { data, w, h } = img;
+    const fill = fabricFill(img, m.patch);
+    const alpha = alphaOf(img, id, m);
+    const out = Buffer.alloc(w * 2 * h * 3);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4, f = (y * w + x) * 3;
+        const a = alpha[y * w + x];
+        const k = a * keepWeight(x / w, y / h, m.keep, 0.012);
+        const o1 = (y * 2 * w + x) * 3, o2 = (y * 2 * w + w + x) * 3;
+        for (let c = 0; c < 3; c++) {
+          out[o1 + c] = Math.round(data[i + c] * a + fill[f + c] * (1 - a));
+          out[o2 + c] = Math.round(data[i + c] * k + fill[f + c] * (1 - k));
+        }
+      }
     const file = path.join(OUT, `${id}-${color.slug}.webp`);
-    await sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: { r: rgb[0], g: rgb[1], b: rgb[2] } } })
-      .composite(layers)
-      .webp({ quality: 86 })
-      .toFile(file);
-    console.log("[ok]", path.relative(ROOT, file), `rgb(${rgb.join(",")})`);
+    await sharp(out, { raw: { width: w * 2, height: h, channels: 3 } }).webp({ quality: 88 }).toFile(file);
+    console.log("[ok]", path.relative(ROOT, file), `${w * 2}×${h}`);
   }
 }
 

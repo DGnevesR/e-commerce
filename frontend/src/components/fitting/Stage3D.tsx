@@ -2,10 +2,11 @@
 
 import { ContactShadows, OrbitControls, useGLTF, useTexture } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { forwardRef, Suspense, useImperativeHandle, useMemo, useRef } from "react";
+import { forwardRef, Suspense, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { LAYER_ORDER } from "@/data/fit";
 import { anchorsFor, baseHeight, morphWeights } from "@/lib/body";
+import { BodyField, GarmentFit } from "@/lib/garmentFit";
 import type { BodyProfile, GarmentId, LookLayer } from "@/lib/types";
 
 export interface WornGarment {
@@ -65,7 +66,9 @@ const FABRIC: Record<GarmentId, { map: string; tile: number; sheen: number; roug
   jeans: { map: "denim", tile: 0.05, sheen: 0.2, roughness: 0.85 },
 };
 
-function Garment({ item, sex, live, order }: { item: WornGarment; sex: BodyProfile["sex"]; live: React.RefObject<Live>; order: number }) {
+type Layers = React.RefObject<Map<number, GarmentFit>>;
+
+function Garment({ item, sex, field, order, layers }: { item: WornGarment; sex: BodyProfile["sex"]; field: BodyField; order: number; layers: Layers }) {
   const { scene } = useGLTF(garmentModel(item.garment, sex), false);
   const fabric = FABRIC[item.garment];
   const [loaded, loadedNormal] = useTexture([garmentTexture(item.image), `/models/garments/tex/fabric-${fabric.map}.webp`]);
@@ -86,12 +89,33 @@ function Garment({ item, sex, live, order }: { item: WornGarment; sex: BodyProfi
     t.needsUpdate = true;
     return t;
   }, [loadedNormal, fabric.tile]);
-  const mesh = useMemo(() => {
+  const geo = useMemo(() => {
     let src: THREE.Mesh | undefined;
     scene.traverse((o) => {
       if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh;
     });
-    const m = src!.clone();
+    // Malha própria (é recalculada na CPU para o corpo e o tamanho atuais; sem morph no shader).
+    const g = src!.geometry.clone();
+    g.morphAttributes = {};
+    return g;
+  }, [scene]);
+  const isTop = item.layer !== "bottom";
+  const hemZone = anchorsFor(sex, 0, 0).crotchY + 0.1;
+  const fit = useMemo(() => {
+    const A = anchorsFor(sex, 0, 0);
+    return new GarmentFit(
+      geo,
+      field,
+      isTop ? { fromY: A.chestY - 0.05, toY: A.crotchY - 0.04, amount: 0.12, maxX: A.hipHalf + 0.09 } : undefined,
+      // Blusa: sem cabeça e sem pernas (a barra não entra no gancho); calça: sem pés e sem tronco
+      // acima da cintura. A checagem completa (guard) ainda usa a pele inteira.
+      isTop
+        ? (_x, y) => y < A.neckY + 0.04 && y > A.crotchY + 0.03
+        : (_x, y) => y > A.ankleY - 0.01 && y < A.waistY + 0.12,
+    );
+  }, [geo, field, sex, isTop]);
+  const mesh = useMemo(() => {
+    const m = new THREE.Mesh(geo);
     m.material = new THREE.MeshPhysicalMaterial({
       map: tex,
       normalMap: normal,
@@ -115,28 +139,53 @@ function Garment({ item, sex, live, order }: { item: WornGarment; sex: BodyProfi
       m.geometry,
       new THREE.MeshStandardMaterial({ map: tex, color: "#8a8a8a", roughness: 1, side: THREE.BackSide, transparent: true, opacity: 0 }),
     );
-    inner.morphTargetInfluences = m.morphTargetInfluences;
-    inner.morphTargetDictionary = m.morphTargetDictionary;
     m.add(inner);
     return m;
-  }, [scene, tex, normal, fabric, order]);
-  const iSlim = mesh.morphTargetDictionary?.slim ?? 0;
-  const iHeavy = mesh.morphTargetDictionary?.heavy ?? 1;
+  }, [geo, tex, normal, fabric, order]);
+  useEffect(() => {
+    const map = layers.current;
+    map.set(order, fit);
+    return () => {
+      if (map.get(order) === fit) map.delete(order);
+    };
+  }, [layers, order, fit]);
   const ref = useRef<THREE.Mesh>(null);
   const appear = useRef(0);
+  const settle = useRef({ version: -1, frames: 0, guarded: "" });
 
   useFrame((_, dt) => {
     const m = ref.current;
     if (!m) return;
-    const inf = m.morphTargetInfluences;
-    if (inf) {
-      inf[iSlim] = live.current.slim;
-      inf[iHeavy] = live.current.heavy;
+    // Tamanho escolhido − sugerido: menor = folga encolhe até colar (e a blusa sobe na barriga);
+    // maior = mais folga. A camada de fora fica sempre um pouco mais longe da pele.
+    const d = item.sizeDelta;
+    const opts = {
+      ease: Math.min(1.6, Math.max(0.05, 1 + 0.32 * d)),
+      ride: isTop ? Math.min(1, Math.max(0, -0.3 * d)) : 0,
+      gap: 0.004 + 0.0045 * order,
+    };
+    fit.update(opts);
+    // Corpo parado: checagem completa contra a pele inteira e contra as peças de baixo (uma vez
+    // por estado; refeita quando uma peça de baixo muda).
+    const s = settle.current;
+    if (s.version !== field.version) {
+      s.version = field.version;
+      s.frames = 0;
+    } else if (++s.frames >= 10) {
+      const under = [...layers.current].filter(([o]) => o < order).map(([, f]) => f);
+      const key = `${field.version}|${d}|${order}|${under.map((f) => f.version).join(",")}`;
+      if (s.guarded !== key) {
+        s.guarded = key;
+        fit.refresh(opts); // parte do ajuste limpo (sem o empurrão de uma peça de baixo que mudou)
+        fit.guard(opts.gap);
+        if (isTop) {
+          // Barra que passa do gancho: alisa e confere de novo (atravessa reto de coxa a coxa).
+          fit.relax(hemZone, 10, 0.5);
+          fit.guard(opts.gap);
+        }
+        if (under.length) fit.outside(under, 0.0035);
+      }
     }
-    // Tamanho escolhido − sugerido: cada passo alarga/aperta ~4% (só na horizontal);
-    // a camada de fora fica um fio maior para não atravessar a de dentro.
-    const wide = 1 + 0.04 * item.sizeDelta + 0.008 * order;
-    m.scale.set(wide, 1, wide);
     appear.current = THREE.MathUtils.damp(appear.current, 1, 6, dt);
     m.position.y = (1 - appear.current) * 0.06;
     const opaque = appear.current > 0.995;
@@ -154,7 +203,17 @@ function Garment({ item, sex, live, order }: { item: WornGarment; sex: BodyProfi
 
 function Rig({ body, worn, showMeasures }: { body: BodyProfile; worn: WornGarment[]; showMeasures: boolean }) {
   const live = useRef<Live>({ ...morphWeights(body), scale: body.height / 100 / baseHeight(body.sex) });
+  // Pele do manequim na CPU (as roupas se ajustam a ela).
+  const { scene: bodyScene } = useGLTF(MODELS[body.sex], false);
+  const field = useMemo(() => {
+    let src: THREE.Mesh | undefined;
+    bodyScene.traverse((o) => {
+      if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh;
+    });
+    return new BodyField(src!.geometry, src!.morphTargetDictionary);
+  }, [bodyScene]);
   const group = useRef<THREE.Group>(null);
+  const layers = useRef(new Map<number, GarmentFit>());
   const target = morphWeights(body);
   const scale = body.height / 100 / baseHeight(body.sex);
 
@@ -163,6 +222,7 @@ function Rig({ body, worn, showMeasures }: { body: BodyProfile; worn: WornGarmen
     l.slim = THREE.MathUtils.damp(l.slim, target.slim, 6, dt);
     l.heavy = THREE.MathUtils.damp(l.heavy, target.heavy, 6, dt);
     l.scale = THREE.MathUtils.damp(l.scale, scale, 6, dt);
+    field.set(l.slim, l.heavy);
     const g = group.current;
     if (!g) return;
     g.scale.setScalar(l.scale);
@@ -185,7 +245,7 @@ function Rig({ body, worn, showMeasures }: { body: BodyProfile; worn: WornGarmen
       <Mannequin body={body} live={live} />
       {ordered.map((w, i) => (
         <Suspense key={`${w.layer}-${w.image}`} fallback={null}>
-          <Garment item={w} sex={body.sex} live={live} order={i} />
+          <Garment item={w} sex={body.sex} field={field} order={i} layers={layers} />
         </Suspense>
       ))}
       {mLine(A.headTopY + 0.01, 0.12, "altura")}
@@ -196,13 +256,19 @@ function Rig({ body, worn, showMeasures }: { body: BodyProfile; worn: WornGarmen
 
 function Snapshotter({ handle }: { handle: React.Ref<StageHandle> }) {
   const { gl, camera, scene } = useThree();
-  const controls = useThree((s) => s.controls) as unknown as { reset?: () => void } | null;
+  const controls = useThree((s) => s.controls) as unknown as { reset: () => void; target: THREE.Vector3; update: () => void } | null;
   useImperativeHandle(handle, () => ({
     snapshot: () => {
       gl.render(scene, camera);
       return gl.domElement.toDataURL("image/png");
     },
-    resetView: () => controls?.reset?.(),
+    // reset() volta ao alvo salvo na criação (a origem); o alvo do provador é a altura do peito.
+    resetView: () => {
+      if (!controls) return;
+      controls.reset();
+      controls.target.set(0, CAM.y, 0);
+      controls.update();
+    },
   }));
   return null;
 }

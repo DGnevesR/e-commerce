@@ -9,15 +9,16 @@ Cada peça é montada como um alfaiate faria, a partir das medidas do manequim:
   - aberturas cortadas por planos (barra, punho, gola careca/V, cintura) e alisadas;
   - peças extras: gola da camisa e capuz do moletom;
   - dobras suaves onde o tecido está solto, sem atravessar o corpo.
-Depois: UV "Atlas" (frente com a estampa; o resto, tecido liso), UV "Fabric" (métrica, para o
-relevo do tecido) e shape keys slim/heavy transferidas do corpo (cada ponto da roupa segue o
-ponto do corpo mais próximo).
+Depois: UV "Atlas" — a foto da peça vestida no molde, alinhada pelas costuras (gola, ombro, axila,
+punho, barra, gancho; marcos em garments/photo_map.json) —, UV "Fabric" (métrica, para o relevo do
+tecido) e shape keys slim/heavy transferidas do corpo.
 
-A textura (cor do tecido + estampa recortada da foto) sai de tools/garments/atlas.mjs —
-as constantes TILE abaixo precisam bater com as de lá.
+A textura (foto na frente, a mesma foto sem estampa nas costas) sai de tools/garments/atlas.mjs.
 """
 
+import json
 import math
+import os
 
 import bmesh
 import bpy
@@ -29,9 +30,10 @@ N = 64  # direções por anel
 DT = 0.01  # distância entre anéis (m)
 VOXEL = 0.009
 
-# Área da frente no atlas (metros em relação à gola — ou ao cós, na calça).
-TILE = dict(x=0.45, z_top=0.10, z_bot=-1.10, u_max=0.75)
-PLAIN_UV = (0.875, 0.5)  # tecido liso (costas, mangas, forro)
+# Marcos de costura de cada foto (gola, ombro, axila, punho, barra) — ver garments/photo_map.json.
+# Atlas: [frente = foto | costas = foto sem estampa], cada metade com a foto inteira.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "garments", "photo_map.json"), encoding="utf-8") as fh:
+    PHOTO = json.load(fh)
 
 SPECS = {
     # Camiseta oversized: ombro caído, manga larga até perto do cotovelo, barra no alto da coxa.
@@ -57,6 +59,19 @@ def smoothstep(a, b, x):
 
 def lerp(a, b, t):
     return a + (b - a) * t
+
+
+def interp(pts, x, extrapolate=False):
+    """Interpolação linear por partes em [(x, y), ...] ordenados por x."""
+    if x <= pts[0][0] or x >= pts[-1][0]:
+        if not extrapolate:
+            return pts[0][1] if x <= pts[0][0] else pts[-1][1]
+        a, c = (pts[0], pts[1]) if x <= pts[0][0] else (pts[-2], pts[-1])
+        return a[1] + (c[1] - a[1]) * (x - a[0]) / (c[0] - a[0])
+    for a, c in zip(pts, pts[1:]):
+        if x <= c[0]:
+            return a[1] + (c[1] - a[1]) * (x - a[0]) / (c[0] - a[0])
+    return pts[-1][1]
 
 
 # ----------------------------------------------------------------------------
@@ -680,29 +695,144 @@ class GarmentBuilder:
 
     # ------------------------------------------------------------------ UV
     def uv(self, me):
-        lm, s = self.lm, self.s
-        anchor = lm["neckBase"] if s["kind"] == "top" else lm["waist"]
-        extras = set()
+        """UV "Atlas": cada ponto da roupa busca a cor no mesmo lugar da peça na foto.
+
+        Tronco: altura pelos marcos (gola, ombro, axila, barra) e largura de costura lateral a costura
+        lateral. Manga: quadrilátero da foto (ombro, axila, punho de fora, punho de dentro), ao longo do
+        braço e em volta dele. Calça: cós → gancho → barra; abaixo do gancho, cada perna de dentro para
+        fora. Frente na metade esquerda do atlas; costas na direita (a mesma foto, sem a estampa).
+        UV "Fabric": métrica, para o relevo do tecido.
+        """
+        lm, s, b = self.lm, self.s, self.b
+        P = PHOTO[self.id]
+        cx = P["cx"]
         atlas = me.uv_layers.new(name="Atlas")
         fabric = me.uv_layers.new(name="Fabric")
         co = [v.co for v in me.vertices]
-        n_extra = getattr(self, "_n_extra", 0)
-        first_extra = len(co) - n_extra
+        first_extra = len(co) - getattr(self, "_n_extra", 0)
+
+        def put(li, panel, fx, fy):
+            fx = min(0.997, max(0.003, fx))
+            fy = min(0.997, max(0.003, fy))
+            atlas.data[li].uv = (panel * 0.5 + fx * 0.5, 1 - fy)
+
+        if s["kind"] == "top":
+            nb, arm, hem = lm["neckBase"], lm["armpit"], self.hem_z()
+            A, B, C, D = (P["sleeve"][k] for k in "ABCD")
+            # Altura proporcional da gola à barra (a estampa não estica nem achata).
+            vz = [(hem, P["hem"]), (nb, P["neck"])]
+            yc = b.at(b.t_center, arm - 0.08)
+            L = self.sleeve_len()
+            Z = Vector((0, 0, 1))
+            frames = {}
+            for side in (1, -1):
+                sj, ad = lm["shoulderJoint"].copy(), lm["armDir"].copy()
+                sj.x *= side
+                ad.x *= side
+                up = (Z - ad * Z.dot(ad)).normalized()
+                fw = Vector((0, -1, 0))
+                fw = (fw - ad * fw.dot(ad) - up * fw.dot(up)).normalized()
+                frames[side] = (sj, ad, up, fw)
+
+            def arm_coords(p, side):
+                """(distância ao longo do braço, ângulo: 0 em cima, +frente, −costas, ±π na axila)."""
+                sj, ad, up, fw = frames[side]
+                d = p - sj
+                t = d.dot(ad)
+                r = d - ad * t
+                return t, math.atan2(r.dot(fw), r.dot(up))
+
+            def is_sleeve(p):
+                return abs(p.x) > self.tx(p.z) + 0.005
+
+            # Costura manga-tronco: menor t da manga por faixa de ângulo (0 = em cima, 1 = axila).
+            NB = 12
+            t0 = {1: [None] * NB, -1: [None] * NB}
+            for p in co[:first_extra]:
+                if is_sleeve(p):
+                    side = 1 if p.x > 0 else -1
+                    t, phi = arm_coords(p, side)
+                    k = min(NB - 1, int(abs(phi) / math.pi * NB))
+                    if t0[side][k] is None or t < t0[side][k]:
+                        t0[side][k] = t
+            for side in (1, -1):
+                arr = t0[side]
+                known = [(k, v) for k, v in enumerate(arr) if v is not None]
+                for k in range(NB):
+                    if arr[k] is None:
+                        arr[k] = min(known, key=lambda kv: abs(kv[0] - k))[1] if known else 0.0
+                t0[side] = [sum(arr[max(0, k - 1):k + 2]) / len(arr[max(0, k - 1):k + 2]) for k in range(NB)]
+
+            def sleeve_photo(p, side):
+                t, phi = arm_coords(p, side)
+                a = abs(phi) / math.pi
+                ts = t0[side][min(NB - 1, int(a * NB))]
+                tn = max(0.0, min(1.0, (t - ts) / max(0.05, L - ts)))
+                top = (lerp(A[0], C[0], tn), lerp(A[1], C[1], tn))
+                bot = (lerp(B[0], D[0], tn), lerp(B[1], D[1], tn))
+                fx, fy = lerp(top[0], bot[0], a), lerp(top[1], bot[1], a)
+                return (2 * cx - fx if side > 0 else fx), fy
+
+            def torso_photo(p):
+                fy = interp(vz, p.z, extrapolate=True)
+                sx = max(-1.0, min(1.0, p.x / max(0.03, self.tx(p.z))))
+                return cx + sx * interp(P["half"], fy), fy
+
+            for poly in me.polygons:
+                c = poly.center
+                if poly.vertices[0] < first_extra and is_sleeve(c):
+                    side = 1 if c.x > 0 else -1
+                    panel = 0 if arm_coords(c, side)[1] >= 0 else 1
+                    for li in poly.loop_indices:
+                        put(li, panel, *sleeve_photo(co[me.loops[li].vertex_index], side))
+                else:
+                    panel = 0 if c.y < yc else 1
+                    for li in poly.loop_indices:
+                        put(li, panel, *torso_photo(co[me.loops[li].vertex_index]))
+        else:
+            waist, crotch, hem = lm["waist"] + 0.005, lm["crotch"], self.hem_z()
+            vz = [(hem, P["hem"]), (crotch, P["crotch"]), (waist, P["top"])]
+            # Larguras da malha por faixa de 1 cm: quadril (acima do gancho) e cada perna (dentro/fora).
+            band = {}
+            for p in co:
+                e = band.setdefault(int(round(p.z * 100)), [0.0, {1: [9.0, 0.0], -1: [9.0, 0.0]}])
+                e[0] = max(e[0], abs(p.x))
+                lo_hi = e[1][1 if p.x > 0 else -1]
+                lo_hi[0] = min(lo_hi[0], abs(p.x))
+                lo_hi[1] = max(lo_hi[1], abs(p.x))
+            keys = sorted(band)
+
+            def band_at(z):
+                k = int(round(z * 100))
+                return band[k if k in band else min(keys, key=lambda q: abs(q - k))]
+
+            leg_y = {side: b.leg_center(crotch - 0.12, side)[0].y for side in (1, -1)}
+
+            def jeans_photo(p):
+                fy = interp(vz, p.z, extrapolate=True)
+                e = band_at(p.z)
+                half = interp(P["half"], fy)
+                if p.z >= crotch:
+                    return cx + max(-1.0, min(1.0, p.x / max(0.03, e[0]))) * half, fy
+                side = 1 if p.x > 0 else -1
+                lo, hi = e[1][side]
+                sl = max(0.0, min(1.0, (abs(p.x) - lo) / max(0.01, hi - lo)))
+                if side < 0:
+                    return lerp(interp(P["inner_left"], fy), cx - half, sl), fy
+                return lerp(interp(P["inner_right"], fy), cx + half, sl), fy
+
+            for poly in me.polygons:
+                c = poly.center
+                yc = b.at(b.t_center, max(c.z, crotch + 0.03)) if c.z >= crotch else leg_y[1 if c.x > 0 else -1]
+                panel = 0 if c.y < yc else 1
+                for li in poly.loop_indices:
+                    put(li, panel, *jeans_photo(co[me.loops[li].vertex_index]))
+
         for poly in me.polygons:
-            c = poly.center
-            front = poly.normal.y < -0.25 and poly.vertices[0] < first_extra
-            if s["kind"] == "top" and abs(c.x) > self.tx(c.z) + 0.005:
-                front = False  # manga: tecido liso
             n = poly.normal
             ax = max(range(3), key=lambda i: abs(n[i]))
             for li in poly.loop_indices:
                 p = co[me.loops[li].vertex_index]
-                if front:
-                    u = (p.x + TILE["x"]) / (2 * TILE["x"]) * TILE["u_max"]
-                    v = (TILE["z_top"] - (p.z - anchor)) / (TILE["z_top"] - TILE["z_bot"])
-                    atlas.data[li].uv = (min(TILE["u_max"] - 0.002, max(0.002, u)), 1 - min(0.998, max(0.002, v)))
-                else:
-                    atlas.data[li].uv = (PLAIN_UV[0], 1 - PLAIN_UV[1])
                 fabric.data[li].uv = (p.y, p.z) if ax == 0 else (p.x, p.z) if ax == 1 else (p.x, p.y)
         me.uv_layers.active = atlas
         atlas.active_render = True

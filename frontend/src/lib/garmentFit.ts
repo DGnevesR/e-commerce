@@ -99,14 +99,21 @@ export class BodyField {
   readonly nrm: Float32Array;
   readonly baseNrm: Float32Array;
   readonly baseGrid: Grid;
+  /** 1 = pele do braço (abaixo da axila o braço é uma peça separada do tronco). */
+  readonly arm: Uint8Array;
+  /** Quanto cada ponto da pele saiu para fora (m, pela normal neutra) com o peso atual. */
+  readonly growth: Float32Array;
   version = 0;
   private deltas: { slim: Float32Array | null; heavy: Float32Array | null };
   private index: ArrayLike<number>;
   private w = { slim: NaN, heavy: NaN };
   private grid: Grid | null = null;
   private gridVersion = -1;
+  private torsoGrid: Grid | null = null;
+  private torsoGridVersion = -1;
 
-  constructor(geo: THREE.BufferGeometry, dict: Record<string, number> | undefined) {
+  /** @param splitY altura logo abaixo da axila (onde o braço já se separa do tronco). */
+  constructor(geo: THREE.BufferGeometry, dict: Record<string, number> | undefined, splitY?: number) {
     this.base = readAttr(geo.attributes.position);
     this.pos = this.base.slice();
     this.index = geo.index ? geo.index.array : Array.from({ length: this.base.length / 3 }, (_, i) => i);
@@ -117,6 +124,8 @@ export class BodyField {
     this.baseNrm = new Float32Array(this.base.length);
     vertexNormals(this.base, this.index, this.baseNrm);
     this.baseGrid = new Grid(this.base, 0.03);
+    this.arm = splitY === undefined ? new Uint8Array(this.base.length / 3) : findArms(this.base, this.index, splitY);
+    this.growth = new Float32Array(this.base.length / 3);
   }
 
   /** Atualiza a pele para os pesos dados. Devolve true se mudou. */
@@ -127,18 +136,75 @@ export class BodyField {
     const s = this.deltas.slim, h = this.deltas.heavy;
     for (let i = 0; i < pos.length; i++) pos[i] = base[i] + (s ? s[i] * slim : 0) + (h ? h[i] * heavy : 0);
     vertexNormals(pos, this.index, this.nrm);
+    const g = this.growth, bn = this.baseNrm;
+    for (let i = 0; i < g.length; i++)
+      g[i] = (pos[i * 3] - base[i * 3]) * bn[i * 3] + (pos[i * 3 + 1] - base[i * 3 + 1]) * bn[i * 3 + 1] + (pos[i * 3 + 2] - base[i * 3 + 2]) * bn[i * 3 + 2];
     this.version++;
     return true;
   }
 
   /** Grade da pele atual (para a checagem completa, quando o corpo para de mudar). */
-  currentGrid() {
+  currentGrid(noArms = false) {
+    if (noArms) {
+      if (this.torsoGridVersion !== this.version) {
+        this.torsoGrid = new Grid(this.pos, 0.035, (i) => !this.arm[i]);
+        this.torsoGridVersion = this.version;
+      }
+      return this.torsoGrid!;
+    }
     if (this.gridVersion !== this.version) {
       this.grid = new Grid(this.pos, 0.035);
       this.gridVersion = this.version;
     }
     return this.grid!;
   }
+}
+
+/**
+ * Pele dos braços: abaixo da axila, braço e tronco são pedaços separados da malha. Junta os vértices
+ * duplicados (costuras da UV), separa as partes conexas abaixo de splitY e marca as que não são a
+ * maior (tronco + pernas). Se o braço ainda encosta no tronco nessa altura, desce até separar.
+ */
+function findArms(pos: Float32Array, index: ArrayLike<number>, splitY: number) {
+  const n = pos.length / 3;
+  const weld = new Int32Array(n);
+  const seen = new Map<string, number>();
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.round(pos[i * 3] * 1e4)},${Math.round(pos[i * 3 + 1] * 1e4)},${Math.round(pos[i * 3 + 2] * 1e4)}`;
+    const f = seen.get(k);
+    if (f === undefined) seen.set(k, i);
+    weld[i] = f ?? i;
+  }
+  const arm = new Uint8Array(n);
+  for (let y = splitY; y > splitY - 0.12; y -= 0.01) {
+    const parent = Int32Array.from({ length: n }, (_, i) => i);
+    const find = (a: number): number => {
+      while (parent[a] !== a) a = parent[a] = parent[parent[a]];
+      return a;
+    };
+    const below = (i: number) => pos[i * 3 + 1] < y;
+    for (let t = 0; t < index.length; t += 3) {
+      const a = weld[index[t]], b = weld[index[t + 1]], c = weld[index[t + 2]];
+      if (!below(a) || !below(b) || !below(c)) continue;
+      parent[find(a)] = find(b);
+      parent[find(b)] = find(c);
+    }
+    const size = new Map<number, number>(), sx = new Map<number, number>();
+    for (let i = 0; i < n; i++) {
+      if (!below(weld[i])) continue;
+      const r = find(weld[i]);
+      size.set(r, (size.get(r) ?? 0) + 1);
+      sx.set(r, (sx.get(r) ?? 0) + pos[i * 3]);
+    }
+    const comps = [...size.entries()].sort((p, q) => q[1] - p[1]);
+    const arms = comps.slice(1).filter(([r, c]) => c > 300 && Math.abs((sx.get(r) ?? 0) / c) > 0.12).map(([r]) => r);
+    if (arms.length >= 2) {
+      const set = new Set(arms);
+      for (let i = 0; i < n; i++) if (below(weld[i]) && set.has(find(weld[i]))) arm[i] = 1;
+      return arm;
+    }
+  }
+  return arm;
 }
 
 type Binding = { idx: Int32Array; w: Float32Array; tan: Float32Array; dist: Float32Array };
@@ -211,6 +277,8 @@ export class GarmentFit {
   version = 0;
   private surface: Grid | null = null;
   private surfaceVersion = -1;
+  /** 1 = ponto de manga (preso ao braço); 0 = tronco (preso só ao tronco). */
+  private sleeve: Uint8Array;
 
   /**
    * @param lift  para blusas: a barra sobe até `amount` m, de 0 em `fromY` até o máximo em `toY`,
@@ -225,8 +293,32 @@ export class GarmentFit {
   ) {
     this.rest = readAttr(geo.attributes.position);
     const B = body.base;
-    const grid = skin ? new Grid(B, 0.03, (i) => skin(B[i * 3], B[i * 3 + 1], B[i * 3 + 2])) : body.baseGrid;
-    this.main = bind(body, grid, this.rest);
+    const ok = (i: number) => !skin || skin(B[i * 3], B[i * 3 + 1], B[i * 3 + 2]);
+    const grid = skin ? new Grid(B, 0.03, ok) : body.baseGrid;
+    // Ponto de manga = a maior parte dos vizinhos de pele é braço. O resto (tronco) se prende só ao
+    // tronco: o braço nunca empurra nem puxa o tecido da lateral.
+    const torsoGrid = new Grid(B, 0.03, (i) => ok(i) && !body.arm[i]);
+    const all = bind(body, grid, this.rest);
+    this.sleeve = new Uint8Array(this.rest.length / 3);
+    for (let v = 0; v < this.sleeve.length; v++) {
+      let a = 0;
+      for (let k = 0; k < K; k++) if (body.arm[all.idx[v * K + k]]) a += all.w[v * K + k];
+      this.sleeve[v] = a > 0.5 ? 1 : 0;
+    }
+    const pick = (pts: Float32Array) => {
+      const b = bind(body, grid, pts), t = bind(body, torsoGrid, pts);
+      for (let v = 0; v < this.sleeve.length; v++) {
+        if (this.sleeve[v]) continue;
+        for (let k = 0; k < K; k++) {
+          b.idx[v * K + k] = t.idx[v * K + k];
+          b.w[v * K + k] = t.w[v * K + k];
+        }
+        b.dist[v] = t.dist[v];
+        for (let k = 0; k < 3; k++) b.tan[v * 3 + k] = t.tan[v * 3 + k];
+      }
+      return b;
+    };
+    this.main = pick(this.rest);
     if (lift) {
       const up = this.rest.slice();
       for (let v = 0; v < up.length / 3; v++) {
@@ -235,7 +327,7 @@ export class GarmentFit {
         const t = Math.min(1, Math.max(0, (lift.fromY - y) / (lift.fromY - lift.toY)));
         up[v * 3 + 1] = y + lift.amount * t * t * (3 - 2 * t);
       }
-      this.lifted = bind(body, grid, up);
+      this.lifted = pick(up);
     } else this.lifted = null;
     // Vértices duplicados na costura da UV recebem a mesma normal (sem "linha" no sombreado).
     const seen = new Map<string, number>();
@@ -260,14 +352,15 @@ export class GarmentFit {
     const key = `${this.body.version}|${o.ease.toFixed(3)}|${o.ride.toFixed(3)}|${o.gap}`;
     if (key === this.key) return false;
     this.key = key;
-    const P = this.body.pos, N = this.body.nrm;
+    const P = this.body.pos, N = this.body.nrm, G = this.body.growth;
     const out = this.geo.attributes.position as THREE.BufferAttribute;
     const arr = out.array as Float32Array;
     const n = this.rest.length / 3;
     const eval1 = (b: Binding, v: number, res: number[]) => {
-      let px = 0, py = 0, pz = 0, nx = 0, ny = 0, nz = 0;
+      let px = 0, py = 0, pz = 0, nx = 0, ny = 0, nz = 0, grow = 0;
       for (let k = 0; k < K; k++) {
         const i = b.idx[v * K + k], ww = b.w[v * K + k];
+        grow += G[i] * ww;
         px += P[i * 3] * ww;
         py += P[i * 3 + 1] * ww;
         pz += P[i * 3 + 2] * ww;
@@ -276,7 +369,9 @@ export class GarmentFit {
         nz += N[i * 3 + 2] * ww;
       }
       const l = Math.hypot(nx, ny, nz) || 1;
-      const d0 = b.dist[v];
+      // O corpo que cresce (barriga, quadril) ocupa a folga embaixo do tecido: o tecido só sai do
+      // lugar quando a pele encosta nele. Corpo mais magro: o tecido acompanha a pele.
+      const d0 = Math.max(o.gap, b.dist[v] - 0.9 * Math.max(0, grow));
       const d = d0 <= o.gap ? o.gap : o.gap + (d0 - o.gap) * o.ease;
       // Perto da pele a sobra tangencial também encolhe (o tecido "puxa" para o corpo).
       const t = 0.4 + 0.6 * Math.min(1, o.ease);
@@ -347,13 +442,14 @@ export class GarmentFit {
 
   /** Checagem completa contra a pele inteira (braço encostando no tronco etc.) — quando o corpo para. */
   guard(gap: number) {
-    const grid = this.body.currentGrid();
+    // Tronco confere só contra o tronco (o braço ao lado não empurra a lateral para fora).
+    const all = this.body.currentGrid(), torso = this.body.currentGrid(true);
     const P = this.body.pos, N = this.body.nrm;
     const arr = (this.geo.attributes.position as THREE.BufferAttribute).array as Float32Array;
     const ki = new Int32Array(1), kd = new Float32Array(1);
     let moved = false;
     for (let v = 0; v < arr.length / 3; v++) {
-      grid.knn(arr[v * 3], arr[v * 3 + 1], arr[v * 3 + 2], 1, ki, kd);
+      (this.sleeve[v] ? all : torso).knn(arr[v * 3], arr[v * 3 + 1], arr[v * 3 + 2], 1, ki, kd);
       const i = ki[0];
       if (i < 0 || kd[0] > 0.0025) continue;
       const s = (arr[v * 3] - P[i * 3]) * N[i * 3] + (arr[v * 3 + 1] - P[i * 3 + 1]) * N[i * 3 + 1] + (arr[v * 3 + 2] - P[i * 3 + 2]) * N[i * 3 + 2];

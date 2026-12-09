@@ -4,7 +4,8 @@
  * A roupa é um molde 3D (tools/blender/garment_builder.py) e veste a FOTO da peça: a UV leva cada
  * ponto ao mesmo lugar da foto, pelas costuras (marcos em garments/photo_map.json). Para cada peça e
  * cor sai um atlas (tex/<peca>-<cor>.webp) com duas metades do tamanho da foto:
- *   - esquerda (frente): a foto, com o fundo preenchido pelo tecido (as bordas não puxam fundo);
+ *   - esquerda (frente): a foto, com o fundo preenchido pelo tecido (a máscara é encolhida alguns
+ *     pixels para o contorno claro do recorte não virar uma linha na barra e nos punhos);
  *   - direita (costas): a mesma foto sem a estampa — o tecido liso, repetido em espelho a partir de
  *     um retalho sem estampa —, mantendo gola, ribana, punhos e cós da foto.
  * E um mapa de relevo por tipo de tecido (tex/fabric-<tipo>.webp, ladrilhável), lido pela UV métrica.
@@ -71,18 +72,11 @@ function fabricFill({ data, w, h }, rect) {
       const i = ((y0 + y) * w + x0 + x) * 4, o = (y * pw + x) * 3;
       for (let c = 0; c < 3; c++) patch[o + c] = clamp(Math.round(data[i + c] * gain));
     }
+  // Cor lisa (média do retalho já sem sombra): repetir o retalho criava quadrados visíveis.
+  const mean3 = [0, 0, 0];
+  for (let i = 0; i < pw * ph; i++) for (let c = 0; c < 3; c++) mean3[c] += patch[i * 3 + c] / (pw * ph);
   const out = Buffer.alloc(w * h * 3);
-  const fold = (v, n) => {
-    const m = v % (2 * n);
-    return m < n ? m : 2 * n - 1 - m;
-  };
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = (fold(y, ph) * pw + fold(x, pw)) * 3, o = (y * w + x) * 3;
-      out[o] = patch[i];
-      out[o + 1] = patch[i + 1];
-      out[o + 2] = patch[i + 2];
-    }
+  for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) out[i * 3 + c] = Math.round(mean3[c]);
   return out;
 }
 
@@ -107,6 +101,28 @@ function alphaOf(img, id, m) {
   return a;
 }
 
+/**
+ * Encolhe a máscara da peça alguns pixels (mínimo numa janela, em duas passadas). A borda recortada da
+ * foto tem um contorno claro (resto do fundo branco); sem isso ele aparece como uma linha clara
+ * pontilhada na barra, nos punhos e nas laterais da roupa 3D. A faixa removida recebe o tecido liso.
+ */
+function erode(a, w, h, r) {
+  const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let m = 1;
+      for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) m = Math.min(m, a[y * w + k]);
+      tmp[y * w + x] = m;
+    }
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let m = 1;
+      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) m = Math.min(m, tmp[k * w + x]);
+      out[y * w + x] = m;
+    }
+  return out;
+}
+
 /** Peso de uma área mantida da foto (borda suavizada). */
 function keepWeight(fx, fy, rects, feather) {
   let k = 0;
@@ -123,7 +139,7 @@ for (const [id, g] of Object.entries(garments)) {
     const img = await load(path.join(FRONT_DIR, "public", color.image));
     const { data, w, h } = img;
     const fill = fabricFill(img, m.patch);
-    const alpha = alphaOf(img, id, m);
+    const alpha = erode(alphaOf(img, id, m), w, h, Math.max(2, Math.round(w * 0.007)));
     const out = Buffer.alloc(w * 2 * h * 3);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {

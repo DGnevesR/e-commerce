@@ -15,13 +15,15 @@ A primeira versão das roupas 3D (v1) nascia da superfície do corpo e era model
   - A peça é montada com tubos de anéis: tronco, mangas, pélvis e pernas.
     - Em cada anel, o corpo é medido em 64 direções e recebe folga.
     - Cada anel vira um contorno convexo, então o tecido passa por cima dos vãos do corpo.
-    - Abaixo do ombro, o tecido **cai reto** a partir do ponto mais saliente acima dele (busto, omoplatas, quadril) e não abraça barriga nem cintura.
+    - Abaixo do ombro, o tecido cai a partir do ponto mais saliente acima dele (busto, omoplatas), mas **essa queda perde força a cada centímetro**: devagar na frente (contorna peito e barriga) e rápido nas laterais (marca a cintura). Assim a peça segue o contorno do corpo, sem formato de caixa.
     - As mangas seguem o eixo real do braço.
   - Os tubos se fundem num volume só (remesh por voxel de 9 mm), sem buracos e com axila e gancho lisos.
   - As aberturas são cortadas por planos: barra, punho, gola careca, decote em V e cintura.
+  - **Punho:** é a fatia mais fina do braço medida em largura **e** profundidade, só onde o braço ainda é um laço único. Medir só a largura em x achava o "punho" nos dedos (um dedo sozinho é estreito; a mão é fina em x), e a manga longa cobria a mão.
+  - O cós da calça fica na **cintura de calça** (≈ 23 cm acima do gancho, linha do umbigo), e não na cintura natural do manequim, que fica alta, perto das costelas.
   - Peças extras:
     - camisa: gola camp;
-    - moletom: capuz caído, colado nas costas, e ribana;
+    - moletom: capuz abaixado como um volume macio de tecido dobrado — costurado na gola (aberto no zíper), sobe ~1,5 cm na nuca, dobra e deita no trapézio e nas costas; visto de costas é um U arredondado (≈ 30 cm de largura, ponta no meio das costas) e a borda encosta no moletom, sem abas soltas; manga longa terminando no pulso; e ribana;
     - todas: dobras suaves perto da barra.
   - Nada fica dentro do corpo: cada ponto é empurrado para fora pela normal da pele.
   - **UV "Atlas" = a foto vestida pelas costuras** (marcos em `tools/garments/photo_map.json`):
@@ -31,7 +33,7 @@ A primeira versão das roupas 3D (v1) nascia da superfície do corpo e era model
     - frente na metade esquerda do atlas e costas na direita, com as duas emendas laterais caindo no mesmo ponto da foto.
   - **UV "Fabric":** coordenadas métricas para o relevo do tecido.
 - **Texturas** (`tools/garments/atlas.mjs`), um atlas por cor (2 × o tamanho da foto):
-  - frente = a própria foto (tecido lavado, dobras, estampa, zíper, botões, bolsos), com o fundo preenchido pelo tecido para as bordas não puxarem fundo;
+  - frente = a própria foto (tecido lavado, dobras, estampa, zíper, botões, bolsos), com o fundo preenchido pelo tecido para as bordas não puxarem fundo. A máscara da foto é encolhida ~4 px: o contorno claro do recorte virava uma linha pontilhada na barra e nos punhos. Os marcos da barra ficam no fim da ribana (abaixo dela a foto mostra o avesso escuro da peça);
   - costas = a mesma peça **sem estampa**: um retalho liso da foto, sem a sombra de baixa frequência, repetido em espelho; gola, ribana, punhos e cós vêm da foto;
   - na calça, o vão claro entre as pernas da foto vira transparente;
   - também gera mapas de relevo ladrilháveis por tecido: malha (camiseta), linho (camisa), moletom e sarja (jeans).
@@ -40,6 +42,8 @@ A primeira versão das roupas 3D (v1) nascia da superfície do corpo e era model
   - `GarmentFit` prende cada ponto da roupa aos 6 pontos de pele mais próximos (distância pela normal + resíduo tangencial). A pele da blusa não inclui cabeça nem pernas (a barra não entra no gancho); a da calça não inclui pés nem tronco acima da cintura;
   - **tamanho:** menor que o sugerido encolhe a folga até colar; na blusa, uma segunda amarração "levantada" faz a barra **subir na barriga**. Maior que o sugerido = mais folga;
   - **nunca dentro do corpo:** checagem local a cada quadro e, quando o corpo para, checagem contra a pele inteira; a barra que passa do gancho é alisada e conferida de novo (atravessa reta de coxa a coxa);
+  - **caimento:** os moldes têm folga mínima (camiseta 6 mm, camisa 5 mm, moletom 1 cm; 5–9 mm de distância onde o tecido apoia: ombros, peito, omoplatas; mangas justas ao braço). Quando o corpo cresce (barriga, quadril), ele **ocupa a folga** embaixo do tecido: o tecido só sai do lugar quando a pele encosta nele (a roupa não "voa" acompanhando a barriga);
+  - **braço separado do tronco:** abaixo da axila o braço é um pedaço à parte da malha do corpo (`findArms`). O tecido do tronco se prende e é conferido só contra o tronco; só a manga segue o braço. Assim o antebraço perto do quadril não estufa a lateral da peça;
   - **camadas:** a peça de fora é empurrada para fora da de baixo onde encostam (camiseta sobre o cós, moletom sobre a camiseta), e refaz isso quando a de baixo muda.
 - **Site:** `Stage3D` usa `MeshPhysicalMaterial` fosco com *sheen* (brilho de tecido) e o mapa de relevo na UV 2. O avesso (gola e barra por dentro) é uma segunda malha só com as faces de trás, em tom mais escuro.
   - O manequim gira 360°; o botão "Frente" volta a câmera para a altura do peito.

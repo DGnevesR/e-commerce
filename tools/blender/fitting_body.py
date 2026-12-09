@@ -246,12 +246,20 @@ def landmarks(coords, height):
     t = (shoulder - 0.02 - a1.z) / arm_dir.z
     shoulder_joint = a1 + arm_dir * t
 
-    # Punho: ponto mais fino do grupo do braço entre o meio do antebraço e a mão.
-    def arm_width(z):
-        cl = side_clusters(z)
-        return cl[-1][1] - cl[-1][0] if len(cl) >= 2 else 9
+    # Punho: fatia mais fina do braço (largura + profundidade) entre o meio do antebraço e a mão,
+    # só onde o braço ainda é um laço único (abaixo disso a fatia corta polegar e dedos separados;
+    # um dedo sozinho é estreito e passaria por "punho"). A mão é fina em x, mas larga em y.
+    def arm_size(z):
+        _, arms = parts(z)
+        left = [lp for lp in arms if sum(p.x for p in lp) > 0]
+        if len(left) != 1:
+            return 9
+        lp = left[0]
+        return (max(p.x for p in lp) - min(p.x for p in lp)) + (max(p.y for p in lp) - min(p.y for p in lp))
     wz = [z for z in zs if armpit - 0.62 < z < armpit - 0.3]
-    wrist_z = min(wz, key=arm_width)
+    single = [z for z in wz if arm_size(z) < 9]
+    top_gap = max((z for z in wz if arm_size(z) >= 9), default=min(wz))
+    wrist_z = min((z for z in single if z > top_gap), key=arm_size, default=min(wz, key=arm_size))
     wrist = arm_centroid(wrist_z) or a2
     arm_len = (wrist - shoulder_joint).dot(arm_dir)
     # Cotovelo: ~45% do ombro ao punho.

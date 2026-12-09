@@ -29,7 +29,7 @@ Legenda: ✅ pronto · 🟡 funciona, mas com parte simulada · ⬜ falta
 - ✅ IMC, silhueta e medidas estimadas · ✅ Tamanho sugerido e caimento por tamanho
 - ✅ 4 peças × 3–5 cores · ✅ Camadas (calça, camiseta/camisa, moletom)
 - ✅ Medidas no manequim · ✅ Baixar imagem do look · ✅ Salvar look · ✅ Levar o look
-- ⬜ Mais peças no provador (calçados/acessórios) · ✅ Roupas modeladas como moldes 3D (camiseta, camisa, moletom, calça) vestindo a foto do produto alinhada pelas costuras (costas sem estampa) · ✅ Ajuste em tempo real ao corpo: nunca atravessa a pele, tamanho menor cola e sobe na barriga, camadas não se cruzam
+- ⬜ Mais peças no provador (calçados/acessórios) · ✅ Roupas modeladas como moldes 3D (camiseta, camisa, moletom, calça) vestindo a foto do produto alinhada pelas costuras (costas sem estampa) · ✅ Ajuste em tempo real ao corpo: nunca atravessa a pele, tamanho menor cola e sobe na barriga, camadas não se cruzam · ✅ Caimento com folga mínima seguindo o contorno do corpo, calça na linha da cintura, capuz abaixado com volume (U arredondado nas costas), manga do moletom terminando no pulso, barra e punhos sem contorno claro da foto
 
 ## Compra
 - ✅ Sacola (gaveta + página) · ✅ Peça se destaca da página e cai numa sacola 3D (Blender) com o logo no aviso (≤3 s) · ✅ Cupons

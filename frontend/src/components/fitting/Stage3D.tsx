@@ -119,7 +119,7 @@ function Garment({ item, sex, field, order, layers }: { item: WornGarment; sex: 
     m.material = new THREE.MeshPhysicalMaterial({
       map: tex,
       normalMap: normal,
-      normalScale: new THREE.Vector2(0.55, 0.55),
+      normalScale: new THREE.Vector2(0.12, 0.12),
       roughness: fabric.roughness,
       metalness: 0,
       sheen: fabric.sheen,
@@ -210,8 +210,9 @@ function Rig({ body, worn, showMeasures }: { body: BodyProfile; worn: WornGarmen
     bodyScene.traverse((o) => {
       if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh;
     });
-    return new BodyField(src!.geometry, src!.morphTargetDictionary);
-  }, [bodyScene]);
+    // Abaixo da axila (um pouco acima do peito) o braço já é separado do tronco.
+    return new BodyField(src!.geometry, src!.morphTargetDictionary, anchorsFor(body.sex, 0, 0).chestY + 0.06);
+  }, [bodyScene, body.sex]);
   const group = useRef<THREE.Group>(null);
   const layers = useRef(new Map<number, GarmentFit>());
   const target = morphWeights(body);

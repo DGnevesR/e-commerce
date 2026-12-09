@@ -37,16 +37,16 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "garmen
 
 SPECS = {
     # Camiseta oversized: ombro caído, manga larga até perto do cotovelo, barra no alto da coxa.
-    "tee": dict(kind="top", loose=0.035, gap=0.012, sleeve=0.30, sleeve_r=0.074, hem=-0.035,
+    "tee": dict(kind="top", loose=0.006, gap=0.005, sleeve=0.30, sleeve_r=0.054, hem=-0.035,
                 neck_front=0.035, neck_back=0.015, folds=0.006),
     # Camisa de linho: reta, manga curta, gola camp aberta em V.
-    "shirt": dict(kind="top", loose=0.022, gap=0.010, sleeve=0.26, sleeve_r=0.066, hem=-0.015,
+    "shirt": dict(kind="top", loose=0.005, gap=0.005, sleeve=0.26, sleeve_r=0.052, hem=-0.015,
                   neck_front=0.01, neck_back=0.025, vneck=0.15, collar=True, folds=0.004),
     # Moletom com zíper: cropped com ribana, manga longa até o punho, capuz caído nas costas.
-    "hoodie": dict(kind="top", loose=0.045, gap=0.020, sleeve="wrist", sleeve_r=0.080, hem="cropped",
+    "hoodie": dict(kind="top", loose=0.010, gap=0.009, sleeve="wrist", sleeve_r=0.054, hem="cropped",
                    neck_front=0.0, neck_back=0.02, hood=True, rib=True, folds=0.007),
-    # Calça wide leg: cintura alta, perna larga até o chão.
-    "jeans": dict(kind="bottom", gap=0.008, hem_z=0.022, hem_r=0.098, folds=0.005),
+    # Calça wide leg: cós na cintura (linha do umbigo), perna larga até o chão.
+    "jeans": dict(kind="bottom", gap=0.006, hem_z=0.022, hem_r=0.098, folds=0.005),
 }
 
 
@@ -269,7 +269,12 @@ class GarmentBuilder:
     # -- comprimento da manga e barra
     def sleeve_len(self):
         s = self.s
-        return self.lm["armLen"] - 0.045 if s["sleeve"] == "wrist" else s["sleeve"]
+        return self.lm["armLen"] + 0.005 if s["sleeve"] == "wrist" else s["sleeve"]
+
+    def jeans_top(self):
+        """Cós da calça: ~23 cm acima do gancho (linha do umbigo), nunca acima da cintura natural."""
+        lm = self.lm
+        return min(lm["waist"], lm["crotch"] + 0.23)
 
     def hem_z(self):
         s, lm = self.s, self.lm
@@ -292,6 +297,10 @@ class GarmentBuilder:
         # (busto, omoplatas) — só se afasta do corpo, nunca "abraça" barriga e cintura.
         # Nos lados o caimento começa na axila (o ombro largo não desce como "asa").
         z_hang = [lerp(lm["shoulder"] - 0.02, lm["armpit"] - 0.03, abs(c) ** 1.5) for c, _ in ANG]
+        # O tecido não cai como uma caixa: a cada cm abaixo do apoio (peito, omoplatas, axila) ele se
+        # aproxima de novo do corpo — devagar na frente (contorna peito e barriga), rápido nas
+        # laterais (marca a cintura).
+        decay = [lerp(0.0014, 0.0045, abs(c)) for c, _ in ANG]
         loose = s["loose"]
         R, run = [], [0.0] * N
         for k in range(len(tube.ts) - 1, -1, -1):
@@ -300,7 +309,7 @@ class GarmentBuilder:
             ring = []
             for j in range(N):
                 if z <= z_hang[j]:
-                    run[j] = max(run[j], base[j])
+                    run[j] = max(run[j] - decay[j], base[j])
                 w = smoothstep(z_hang[j], z_hang[j] - 0.12, z)
                 ring.append(max(base[j], lerp(base[j], run[j] + loose, w)))
             if True:
@@ -481,7 +490,7 @@ class GarmentBuilder:
 
         hem = self.hem_z()
         if s["kind"] == "bottom":
-            bisect(list(bm.faces), Vector((0, 0, lm["waist"] + 0.005)), Vector((0, 0, 1)))
+            bisect(list(bm.faces), Vector((0, 0, self.jeans_top())), Vector((0, 0, 1)))
             bisect(list(bm.faces), Vector((0, 0, hem)), Vector((0, 0, 1)), keep_below=False)
             return
         # Barra: só no corpo da peça (a manga longa desce abaixo da barra do cropped).
@@ -623,75 +632,81 @@ class GarmentBuilder:
         self.extras += [v for r in vs for v in r]
 
     def add_hood(self, bm):
-        """Capuz caído: bolsa achatada nas costas + rolo em volta da nuca."""
+        """Capuz abaixado: o tecido dobrado forma um volume macio deitado no trapézio e nas costas.
+
+        Costurado na gola, da lateral do pescoço até a nuca (a frente do zíper fica livre). Atrás ele
+        sobe pouco (~1,5 cm), dobra e deita; o contorno visto de costas é um U arredondado (largura de
+        um capuz dobrado, ponta no meio das costas) e a borda encosta no moletom — como uma almofada de
+        tecido, sem abas soltas. A borda do rosto (colunas da frente) deita reta sobre o ombro."""
         b, lm = self.b, self.lm
         nb = lm["neckBase"]
-        yc = b.at(b.t_center, nb - 0.08)
-        back_y = max(v.co.y for v in bm.verts if abs(v.co.z - (nb - 0.08)) < 0.01 and abs(v.co.x) < 0.05)
+        loop = self.boundary_loop_near(bm, lm["armpit"])
+        if not loop:
+            return
+        bm.normal_update()
+        loop = self.order_loop(loop)
+        yc = b.at(b.t_center, nb)
+        ang = lambda v: math.atan2(v.co.x, v.co.y - yc)  # 0 = nuca, ±π = frente
+        # Gira a lista para começar no ponto mais à frente (o zíper fica fora do capuz).
+        k0 = max(range(len(loop)), key=lambda i: abs(ang(loop[i])))
+        loop = loop[k0:] + loop[:k0]
+        AMAX = math.radians(140)
+        cols = [v for v in loop if abs(ang(v)) < AMAX]
+        if len(cols) < 8:
+            return
         shell = BVHTree.FromBMesh(bm)
 
-        def on_back(x, z, off):
-            """Ponto colado nas costas do moletom (raio vindo de trás)."""
-            hit = shell.ray_cast(Vector((x, 1.0, z)), Vector((0, -1, 0)))
-            y = hit[0].y if hit[0] is not None else back_y
-            return Vector((x, y + off, z))
+        def nearest(p):
+            loc, nrm, _, _ = shell.find_nearest(p)
+            if loc is None:
+                return None, None
+            out = Vector((loc.x, loc.y - yc, 0))
+            return loc, (nrm if nrm.dot(out) >= 0 or out.length < 1e-6 else -nrm)
 
-        new = []
-        # Bolsa: meio elipsoide deitado nas costas.
-        cx, cy, cz = 0.0, back_y - 0.004, nb - 0.10
-        ax, ay, az = 0.165, 0.032, 0.15
-        res_u, res_v = 32, 18
+        def seat(p, off):
+            """Ponto mais próximo na superfície do moletom, afastado off pela normal."""
+            loc, n = nearest(p)
+            return p if loc is None else loc + n * off
+
+        W = 0.8 * abs(lm["shoulderJoint"].x)  # meia-largura do capuz deitado
+        D = 0.115 * lm["headTop"]  # da linha do ombro até a ponta, no meio das costas
+        zc = lm["shoulder"]
+        R = 18
         grid = []
-        for i in range(res_v + 1):
-            th = math.pi * i / res_v
-            row = []
-            for j in range(res_u):
-                ph = 2 * math.pi * j / res_u
-                # Gota: larga em cima (onde sai da gola), afinando para baixo até a ponta.
-                taper = 0.55 + 0.45 * (0.5 + 0.5 * math.cos(th))
-                x = ax * math.sin(th) * math.cos(ph) * taper
-                z = az * math.cos(th)
-                y = ay * math.sin(th) * math.sin(ph)
-                y = max(y, -0.006)  # a face que encosta nas costas fica achatada
-                row.append(bm.verts.new(on_back(cx + x, cz + z, y + 0.008)))
+        for v in cols:
+            a = ang(v)
+            u = a / AMAX  # -1..1, 0 na nuca
+            wb = (1 + math.cos(a)) / 2  # 1 na nuca, ~0 na frente
+            out = Vector((math.sin(a), math.cos(a), 0))
+            th = math.radians(88) * u
+            end = Vector((W * math.sin(th), yc + 0.15, zc - D * abs(math.cos(th)) ** 1.2))
+            hs = 0.004 + 0.012 * wb  # pé do capuz: baixo na frente, ~1,6 cm na nuca
+            row = [bm.verts.new(v.co + out * 0.003),
+                   bm.verts.new(v.co + out * (0.006 + 0.006 * wb) + Vector((0, 0, hs * 0.6)))]
+            crest = v.co + out * (0.010 + 0.014 * wb) + Vector((0, 0, hs))
+            row.append(bm.verts.new(crest))
+            # Espessura do tecido dobrado: maior no meio das costas, nula na borda do rosto.
+            T = (0.005 + 0.019 * wb ** 1.3) * smoothstep(1.0, 0.8, abs(u))
+            for i in range(1, R + 1):
+                t = i / R
+                raw = crest.lerp(end, t) + out * (0.04 * math.sin(math.pi * t))
+                raw.z += 0.05 * math.sin(math.pi * t) * (1 - wb)  # a borda do rosto passa por cima do ombro
+                off = 0.0025 + T * (1 - t ** 2.2) ** 0.8
+                row.append(bm.verts.new(seat(raw, off)))
             grid.append(row)
-        for i in range(res_v):
-            for j in range(res_u):
-                a, c = grid[i][j], grid[i][(j + 1) % res_u]
-                d, e = grid[i + 1][(j + 1) % res_u], grid[i + 1][j]
-                if len({a, c, d, e}) == 4:
-                    bm.faces.new((a, c, d, e))
-        new += [v for r in grid for v in r]
-        # Rolo da borda do capuz em volta do pescoço (aberto na frente).
-        ry = b.at(b.t_hy, nb + 0.02) + 0.03
-        rx = self.neck_r + 0.03
-        yc_n = b.at(b.t_center, nb)
-        segs, ring_n, tube_r = 26, 10, 0.024
-        a0, a1 = math.radians(-145), math.radians(145)  # 0 = costas
-        rows = []
-        for i in range(segs + 1):
-            t = lerp(a0, a1, i / segs)
-            c = Vector((rx * math.sin(t), yc_n + ry * math.cos(t), nb + 0.02 + 0.01 * math.cos(t)))
-            tang = Vector((rx * math.cos(t), -ry * math.sin(t), 0)).normalized()
-            out = Vector((math.sin(t), math.cos(t), 0)).normalized()
-            up = tang.cross(out).normalized()
-            if up.z < 0:
-                up = -up
-            row = []
-            for k in range(ring_n):
-                ph = 2 * math.pi * k / ring_n
-                row.append(bm.verts.new(c + (out * math.cos(ph) + up * math.sin(ph)) * tube_r))
-            rows.append(row)
-        for i in range(segs):
-            for k in range(ring_n):
-                bm.faces.new((rows[i][k], rows[i][(k + 1) % ring_n], rows[i + 1][(k + 1) % ring_n], rows[i + 1][k]))
-        for row in (rows[0], rows[-1]):
-            ctr = bm.verts.new(sum((v.co for v in row), Vector()) / ring_n)
-            for k in range(ring_n):
-                bm.faces.new((ctr, row[k], row[(k + 1) % ring_n]))
-            new.append(ctr)
-        new += [v for r in rows for v in r]
-        self.extras += new
+        for c in range(len(grid) - 1):
+            for i in range(len(grid[c]) - 1):
+                bm.faces.new((grid[c][i], grid[c + 1][i], grid[c + 1][i + 1], grid[c][i + 1]))
+        # Tecido liso; a costura na gola fica parada. Depois, nada abaixo da superfície do moletom.
+        free = [v for r in grid for v in r[1:]]
+        taubin(bm, free, 8)
+        for v in free:
+            loc, n = nearest(v.co)
+            if loc is not None:
+                d = (v.co - loc).dot(n)
+                if d < 0.002:
+                    v.co += n * (0.002 - d)
+        self.extras += [v for r in grid for v in r]
 
     # ------------------------------------------------------------------ UV
     def uv(self, me):
@@ -790,7 +805,7 @@ class GarmentBuilder:
                     for li in poly.loop_indices:
                         put(li, panel, *torso_photo(co[me.loops[li].vertex_index]))
         else:
-            waist, crotch, hem = lm["waist"] + 0.005, lm["crotch"], self.hem_z()
+            waist, crotch, hem = self.jeans_top(), lm["crotch"], self.hem_z()
             vz = [(hem, P["hem"]), (crotch, P["crotch"]), (waist, P["top"])]
             # Larguras da malha por faixa de 1 cm: quadril (acima do gancho) e cada perna (dentro/fora).
             band = {}

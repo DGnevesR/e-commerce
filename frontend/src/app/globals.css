@@ -22,6 +22,7 @@
   --animate-float: float 6s ease-in-out infinite;
   --animate-sway: sway 5s ease-in-out infinite;
   --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-sheen: sheen 4.5s var(--ease-soft) infinite;
 
   /* Popover "materializando" a partir de quem o abriu (transform-origin no gatilho). */
   @keyframes pop-in {
@@ -84,6 +85,16 @@
       background-position: 200% 0;
     }
   }
+  /* Brilho diagonal passando pela peça coberta (só a 1ª camada de fundo anda). */
+  @keyframes sheen {
+    0% {
+      background-position: 160% 0, 0 0;
+    }
+    55%,
+    100% {
+      background-position: -60% 0, 0 0;
+    }
+  }
 }
 
 /* Feedback de toque estilo iOS: afunda na hora em que o dedo encosta (não no clique)
@@ -119,6 +130,18 @@
   background: linear-gradient(90deg, var(--color-studio) 25%, var(--color-white) 50%, var(--color-studio) 75%);
   background-size: 200% 100%;
   animation: var(--animate-shimmer);
+}
+
+/* Texto secundário em seções escuras: o cinza ink-soft é feito para fundo claro e some no ink
+   (preço riscado, parcelas). Painéis brancos dentro da seção escura voltam ao cinza normal. */
+@layer utilities {
+  .on-dark .text-ink-soft {
+    color: color-mix(in srgb, var(--color-white) 62%, transparent);
+  }
+  .on-dark .bg-white .text-ink-soft,
+  .on-dark .bg-white\/95 .text-ink-soft {
+    color: var(--color-ink-soft);
+  }
 }
 
 @theme inline {

@@ -14,8 +14,9 @@ Legenda: ✅ pronto · 🟡 funciona, mas com parte simulada · ⬜ falta
 ## Home
 - ✅ Hero com as peças do drop penduradas, balançando e trocando de cor
 - ✅ Drop 001 · ✅ Categorias (só imagens de produto) · ✅ Baseado no seu gosto
-- ✅ Chamada do provador 3D · ✅ Banners com recortes · ✅ Promoção relâmpago
-- ✅ Teaser do próximo drop · ✅ Newsletter (grava na API)
+- ✅ Chamada do provador 3D · ✅ Banners com recortes · ✅ Promoção relâmpago (coração e preço riscado/parcelas legíveis no fundo escuro)
+- ✅ Teaser do próximo drop (peça coberta com brilho passando; título cabe na meia coluna) · ✅ Newsletter (grava na API) · ✅ Campos de e-mail com altura certa no celular
+- ✅ Recortes do Drop 001 limpos: vão entre as pernas da calça transparente, sem halo claro na borda, sem cabide dentro das golas (capuz inteiro), borda da camisa sem escadinha
 
 ## Catálogo e produto
 - ✅ Filtros/ordenação na URL · ✅ Carregar mais · ✅ Animação de entrada dos cards

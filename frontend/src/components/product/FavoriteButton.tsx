@@ -22,7 +22,7 @@ export function FavoriteButton({ productId, name, className = "", variant = "flo
         toast(added ? { title: "Salvo nos favoritos", href: "/favoritos", hrefLabel: "Ver favoritos" } : { title: "Removido dos favoritos" });
       }}
       className={`press grid place-items-center rounded-full ${
-        variant === "float" ? "size-9 bg-white/85 backdrop-blur hover:bg-white" : "size-12 border border-ink hover:bg-studio"
+        variant === "float" ? "size-9 bg-white/85 text-ink backdrop-blur hover:bg-white" : "size-12 border border-ink hover:bg-studio"
       } ${className}`}
     >
       {/* O coração "salta" com mola ao favoritar; ao desfavoritar, só assenta. */}

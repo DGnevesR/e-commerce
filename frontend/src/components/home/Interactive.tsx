@@ -100,7 +100,7 @@ export function DropTeaser() {
       <div className="relative grid overflow-hidden rounded-3xl bg-gradient-to-b from-studio to-studio-deep lg:grid-cols-2">
         <div className="relative z-10 p-8 sm:p-12 lg:p-16">
           <p className="font-mono text-sm">{editorial.drop.code}</p>
-          <h2 className="display mt-4 text-[clamp(3.5rem,9vw,7rem)] text-white [text-shadow:0_1px_0_rgb(0_0_0/0.06)]">
+          <h2 className="display mt-4 text-[clamp(3.5rem,9vw,7rem)] text-white lg:text-[clamp(4rem,6.5vw,6.5rem)] [text-shadow:0_1px_0_rgb(0_0_0/0.06)]">
             Em <br />
             breve
           </h2>
@@ -124,31 +124,38 @@ export function DropTeaser() {
                 placeholder="seu@email.com"
                 aria-invalid={!!f.error}
                 aria-describedby="drop-err"
-                className="h-12 flex-1 rounded-full border border-line bg-white px-5 outline-none focus:border-ink"
+                className="h-12 rounded-full border border-line bg-white px-5 outline-none focus:border-ink sm:flex-1"
               />
-              <button className={btn.primary} disabled={f.busy}>{f.busy ? "Enviando…" : "Avise-me"}</button>
+              <button className={`${btn.primary} shrink-0 whitespace-nowrap`} disabled={f.busy}>{f.busy ? "Enviando…" : "Avise-me"}</button>
             </form>
           )}
           <p id="drop-err" className="mt-2 text-sm text-sale" aria-live="polite">
             {f.error}
           </p>
         </div>
-        {/* Silhueta "em breve": a camiseta vira o xadrez de transparente (referência "Something's coming"). */}
+        {/* Silhueta "em breve": a peça ainda coberta — sombra escura da camiseta com um brilho
+            passando de tempos em tempos, como um tecido sob a luz antes da revelação. */}
         <div className="relative grid min-h-80 place-items-center p-10 lg:min-h-full">
-          <div
-            aria-hidden
-            className="aspect-[293/442] w-[min(70%,22rem)] animate-float"
-            style={{
-              maskImage: "url(/products/tee-off-white.webp)",
-              WebkitMaskImage: "url(/products/tee-off-white.webp)",
-              maskSize: "contain",
-              WebkitMaskSize: "contain",
-              maskRepeat: "no-repeat",
-              WebkitMaskRepeat: "no-repeat",
-              backgroundImage: "repeating-conic-gradient(var(--color-white) 0 25%, var(--color-line) 0 50%)",
-              backgroundSize: "22px 22px",
-            }}
-          />
+          <div aria-hidden className="relative aspect-[293/429] w-[min(70%,22rem)] animate-float">
+            <div
+              className="absolute inset-0 animate-sheen"
+              style={{
+                maskImage: "url(/products/tee-off-white.webp)",
+                WebkitMaskImage: "url(/products/tee-off-white.webp)",
+                maskSize: "contain",
+                WebkitMaskSize: "contain",
+                maskRepeat: "no-repeat",
+                WebkitMaskRepeat: "no-repeat",
+                maskPosition: "center",
+                WebkitMaskPosition: "center",
+                backgroundImage:
+                  "linear-gradient(110deg, transparent 38%, color-mix(in srgb, var(--color-white) 26%, transparent) 50%, transparent 62%), linear-gradient(170deg, var(--color-ink-soft), var(--color-ink) 70%)",
+                backgroundSize: "250% 100%, 100% 100%",
+                backgroundRepeat: "no-repeat",
+              }}
+            />
+            <span className="absolute inset-x-0 top-[44%] text-center font-mono text-xs tracking-[0.3em] text-white/70">{editorial.drop.code}</span>
+          </div>
           <span aria-hidden className="absolute bottom-10 h-5 w-[40%] rounded-[50%] bg-ink/20 blur-md" />
         </div>
       </div>
@@ -191,7 +198,7 @@ export function Newsletter() {
                 placeholder="seu@email.com"
                 aria-invalid={!!f.error}
                 aria-describedby="nl-err nl-legal"
-                className="h-12 flex-1 rounded-full border border-line bg-white px-5 outline-none focus:border-ink"
+                className="h-12 rounded-full border border-line bg-white px-5 outline-none focus:border-ink sm:flex-1"
               />
               <button className={btn.primary} disabled={f.busy}>{f.busy ? "Enviando…" : "Quero o cupom"}</button>
             </div>

@@ -45,6 +45,14 @@ A primeira versão das roupas 3D (v1) nascia da superfície do corpo e era model
   - **caimento:** os moldes têm folga mínima (camiseta 6 mm, camisa 5 mm, moletom 1 cm; 5–9 mm de distância onde o tecido apoia: ombros, peito, omoplatas; mangas justas ao braço). Quando o corpo cresce (barriga, quadril), ele **ocupa a folga** embaixo do tecido: o tecido só sai do lugar quando a pele encosta nele (a roupa não "voa" acompanhando a barriga);
   - **braço separado do tronco:** abaixo da axila o braço é um pedaço à parte da malha do corpo (`findArms`). O tecido do tronco se prende e é conferido só contra o tronco; só a manga segue o braço. Assim o antebraço perto do quadril não estufa a lateral da peça;
   - **camadas:** a peça de fora é empurrada para fora da de baixo onde encostam (camiseta sobre o cós, moletom sobre a camiseta), e refaz isso quando a de baixo muda.
+- **Desempenho** (o provador travava os botões: ~3 s de conta presa na thread principal a cada peça/cor):
+  - **amarração em fatias** (`GarmentFit.create`, ~8 ms por fatia, cede a vez ao navegador): ~0,1–0,2 s por peça em vez de 0,4–1,4 s travados. Grade de busca contígua (arrays), solda numérica e vizinhança em arrays;
+  - **caches por visita** (`Stage3D`): pele na CPU por corpo, ajuste de cada peça por corpo, texturas por arquivo. Trocar a cor **só troca a textura** (a peça não some nem é refeita); tirar e vestir de novo ou voltar ao outro corpo é instantâneo;
+  - **checagem completa em fatias e na ordem** (calça → blusa → moletom), uma peça por vez, mostrada só no fim (sem piscar). Desiste no meio se o corpo/tamanho mudar;
+  - **animação do corpo mais barata:** durante a mola, normais da pele pela mistura das formas (como o shader); com o corpo parado, normais exatas — o resultado final é idêntico ao de antes (0,00 mm de diferença, conferido no Node);
+  - **quadros só quando algo muda** (`frameloop="demand"`): parado, o 3D não gasta nada; sem `preserveDrawingBuffer` (a foto do look desenha e lê no mesmo instante); sem a "respiração" de 1,5 mm, que obrigava a desenhar sempre;
+  - **texturas** decodificadas fora da thread principal (`ImageBitmapLoader`);
+  - **rede:** corpo e peças vestidas começam a baixar juntos (as peças não esperam o corpo); o outro corpo baixa depois, com a página parada; GLBs compactados com `EXT_meshopt_compression` (`tools/pack-models.mjs`): triângulos e vértices reordenados, filtro exponencial (erro ≤ 0,06 mm na posição, ≤ 0,2 mm nos morphs), roupas sem morphs nem normais (refeitos na CPU). O `useGLTF` do drei já traz o decodificador.
 - **Site:** `Stage3D` usa `MeshPhysicalMaterial` fosco com *sheen* (brilho de tecido) e o mapa de relevo na UV 2. O avesso (gola e barra por dentro) é uma segunda malha só com as faces de trás, em tom mais escuro.
   - O manequim gira 360°; o botão "Frente" volta a câmera para a altura do peito.
 
@@ -52,13 +60,14 @@ A primeira versão das roupas 3D (v1) nascia da superfície do corpo e era model
 ```
 cd tools
 npm run fitting:tex   # texturas e relevos (depois de npm run garments)
-npm run fitting       # corpos + roupas (Blender 5.x no PATH)
+npm run fitting       # corpos + roupas (Blender 5.x no PATH) e compacta (fitting:pack)
+npm run fitting:pack  # só compacta os GLB (pula os já compactados)
 ```
 
 ## Consequências
-- Cada GLB de roupa tem de 1,3 a 1,9 MB e só é carregado quando a peça é vestida.
+- Cada GLB de roupa tem ~0,2 MB e só é carregado quando a peça é vestida; cada corpo, ~1,3 MB (ambos compactados com meshopt). Sem o `fitting:pack` voltam a 1,2–1,8 MB e 6,2 MB.
 - Peça nova no provador = definir o molde em `SPECS` (garment_builder.py) e os marcos da foto em `photo_map.json` (gola, axila, barra, quadrilátero da manga, retalho liso e faixas mantidas nas costas).
 - As costas não têm estampa nem bolsos de trás (a foto só mostra a frente); o retalho repetido pode aparecer de perto em tecidos com desenho.
 - A luz da foto vem junto na frente (dobras e sombras do produto), por cima da luz da cena.
-- O ajuste roda na CPU: ~20 mil vértices por peça, recalculado só quando corpo ou tamanho mudam.
+- O ajuste roda na CPU: ~20 mil vértices por peça, recalculado só quando corpo ou tamanho mudam (~10 ms por peça por quadro durante a mola do peso; a checagem completa, em fatias, quando o corpo para).
 - A gola camp e o capuz são simplificados: leem bem no tamanho do provador, mas não em close.

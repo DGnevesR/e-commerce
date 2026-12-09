@@ -16,6 +16,7 @@ Saída:
 Uso (na pasta tools/):
   blender -b --factory-startup -P blender/make_fitting.py -- --out ../frontend/public/models \
       --data ../frontend/src/data/bodies.json [--only tee,jeans] [--sex feminino] [--preview <pasta>]
+Depois: `npm run fitting:pack` (compacta os GLB com meshopt; `npm run fitting` já faz os dois).
 O pacote base fica em tools/blender/vendor (baixe em download.blender.org/demo/asset-bundles/human-base-meshes/).
 """
 
